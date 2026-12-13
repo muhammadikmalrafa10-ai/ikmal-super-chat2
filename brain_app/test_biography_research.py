@@ -613,7 +613,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertEqual(result, expected)
         memory.assert_called_once_with(query, 7, None)
-        research.assert_called_once_with(query, max_pages=40)
+        research.assert_called_once_with(query, max_pages=12)
         synthesis.assert_called_once_with(
             query, evidence, "litellm", "lfm3-nothink", "en",
             previous_summary="", summary_through_message_id=0,
@@ -649,7 +649,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             )
 
         self.assertEqual(result, expected)
-        research.assert_called_once_with(query, max_pages=40)
+        research.assert_called_once_with(query, max_pages=12)
         synthesis.assert_called_once_with(
             query, evidence, "ollama", "lfm3-nothink:latest", "id",
             previous_summary="", summary_through_message_id=0,
@@ -896,7 +896,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 response_language="en",
             )
 
-        research.assert_called_once_with(query, max_pages=40)
+        research.assert_called_once_with(query, max_pages=12)
         self.assertNotIn("source_fallback", result)
         self.assertTrue(result["source_verification_unavailable"])
         self.assertNotIn("Research brief", result["jawaban"])
