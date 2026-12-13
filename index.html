@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>sifo-super-chat</title>
+  <title>Ikmal Super Chat</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -36,7 +36,7 @@
     <div class="flex items-center gap-2.5">
       <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center font-bold text-white shadow-lg">S</div>
       <div>
-        <h1 class="font-bold text-lg tracking-tight text-white leading-none">sifo-super-chat</h1>
+        <h1 class="font-bold text-lg tracking-tight text-white leading-none">Ikmal Super Chat</h1>
         <span class="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Ready & TTS Fixed
         </span>
@@ -136,7 +136,7 @@
   <main id="chatContainer" class="flex-1 overflow-y-auto px-4 py-6">
     <div id="messagesList" class="max-w-4xl mx-auto space-y-4">
       <div class="bg-darkcard border border-darkborder rounded-2xl p-5 text-center max-w-xl mx-auto mt-6">
-        <h2 class="text-lg font-bold text-white mb-1">Selamat datang di sifo-super-chat</h2>
+        <h2 class="text-lg font-bold text-white mb-1">Selamat datang di Ikmal Super Chat</h2>
         <p class="text-xs text-gray-400 leading-relaxed">Pilih model AI langsung di atas, aktifkan mode <b>AI vs AI</b>, ganti bahasa, dan gunakan TTS tanpa macet.</p>
       </div>
     </div>
@@ -156,8 +156,8 @@
   <script>
     let currentMode = 'chat', autoTTS = false, isBattleRunning = false, availableVoices = [];
     const i18n = {
-      'id-ID': { placeholderChat: 'Ketik pesan untuk AI...', placeholderBattle: 'Ketik topik debat AI 1 vs AI 2...', send: 'Kirim', battleStart: 'Mulai Duel', ready: 'Siap', ttsTest: 'Halo, Text to Speech di sifo super chat sudah aktif.' },
-      'en-US': { placeholderChat: 'Type a message...', placeholderBattle: 'Enter debate topic...', send: 'Send', battleStart: 'Start Battle', ready: 'Ready', ttsTest: 'Hello, Text to Speech on sifo super chat is active.' },
+      'id-ID': { placeholderChat: 'Ketik pesan untuk AI...', placeholderBattle: 'Ketik topik debat AI 1 vs AI 2...', send: 'Kirim', battleStart: 'Mulai Duel', ready: 'Siap', ttsTest: 'Halo, Text to Speech di Ikmal Super Chat sudah aktif.' },
+      'en-US': { placeholderChat: 'Type a message...', placeholderBattle: 'Enter debate topic...', send: 'Send', battleStart: 'Start Battle', ready: 'Ready', ttsTest: 'Hello, Text to Speech on Ikmal Super Chat is active.' },
       'ja-JP': { placeholderChat: 'AIにメッセージを入力...', placeholderBattle: '議論テーマを入力...', send: '送信', battleStart: 'バトル開始', ready: '準備完了', ttsTest: 'こんにちは。音声読み上げは正常に動作しています。' },
       'ar-SA': { placeholderChat: 'اكتب رسالة...', placeholderBattle: 'اكتب موضوع النقاش...', send: 'إرسال', battleStart: 'بدء المواجهة', ready: 'جاهز', ttsTest: 'مرحبا، نظام الصوت يعمل بنجاح.' },
       'ko-KR': { placeholderChat: '메시지를 입력하세요...', placeholderBattle: '토론 주제를 입력하세요...', send: '전송', battleStart: '대결 시작', ready: '준비 완료', ttsTest: '안녕하세요. 음성 기능이 정상 작동합니다.' },
@@ -310,7 +310,7 @@
       const tid = showTyping(model);
       document.getElementById('sendBtn').disabled = true;
       try {
-        const reply = await callAI({ modelName: model, systemPrompt: `Kamu adalah ${model} di sifo-super-chat.`, userPrompt: prompt });
+        const reply = await callAI({ modelName: model, systemPrompt: `Kamu adalah ${model} di Ikmal Super Chat.`, userPrompt: prompt });
         removeTyping(tid);
         appendMessage({ sender: model, role: 'ai', text: reply, badgeColor: 'indigo' });
       } catch (err) {
