@@ -1138,8 +1138,8 @@ const api=async(url,opts={})=>{
      ?'The TTS connection was interrupted. SIFO may still be synthesizing the audio. Reconnect, then press Listen again; completed audio for the same text and voice will be reused.'
      :'Koneksi TTS terputus. SIFO mungkin masih membuat audio. Sambungkan kembali, lalu tekan Dengarkan lagi; audio yang sudah selesai untuk teks dan voice yang sama akan digunakan kembali.')
    :(uiLanguage()==='en'
-     ?'Connection to SIFO was interrupted. The request may still be running. Reconnect and retry the operation.'
-     :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. Sambungkan kembali dan ulangi tindakan tersebut.');
+     ?'Connection to SIFO was interrupted. The request may still be running. This chat keeps its conversation ID; use Retry after reconnecting to check or resume it.'
+     :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. ID percakapan tetap terpasang pada sesi chat ini; gunakan Retry setelah tersambung kembali untuk memeriksa atau melanjutkan.');
   const error=new Error(message);
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
  }
@@ -1165,8 +1165,8 @@ const readApiJson=async response=>{
      ?'The TTS connection closed before the audio response was complete. Reconnect and press Listen again; SIFO will reuse the completed synthesis when available.'
      :'Koneksi TTS terputus sebelum respons audio selesai. Sambungkan kembali dan tekan Dengarkan lagi; SIFO akan menggunakan hasil sintesis yang sudah selesai bila tersedia.')
    :(uiLanguage()==='en'
-     ?'The connection closed before SIFO returned the complete response. Reconnect and retry the operation; your chat history remains saved.'
-     :'Koneksi terputus sebelum SIFO mengirim respons lengkap. Sambungkan kembali dan ulangi tindakan; riwayat chat tetap tersimpan.'));
+     ?'The connection closed before SIFO returned the complete response. The saved conversation can be checked and resumed with Retry.'
+     :'Koneksi terputus sebelum SIFO mengirim respons lengkap. Percakapan yang tersimpan dapat diperiksa dan dilanjutkan dengan Retry.'));
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
  }
 };
