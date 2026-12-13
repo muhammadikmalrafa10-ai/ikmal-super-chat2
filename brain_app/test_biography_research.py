@@ -66,7 +66,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 chat_owner_id=7,
             )
 
-        self.assertEqual(chat.call_count, 2)
+        chat.assert_not_called()
+        self.assertTrue(result.get("source_display_only"))
         self.assertNotIn("source_fallback", result)
         self.assertIn("# hyde larc en ciel", result["jawaban"].lower())
         self.assertNotIn("research brief", result["jawaban"].lower())
@@ -716,14 +717,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
             max_pages=40,
         )
-        self.assertEqual(chat.call_count, 2)
-        self.assertEqual(chat.call_args.kwargs["tools"], [])
-        self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
-        self.assertNotIn("max_tokens", chat.call_args.kwargs)
-        self.assertEqual(len(chat.call_args_list[0].args[0]), 2)
-        self.assertNotIn("max_tokens", chat.call_args_list[0].kwargs)
+        chat.assert_not_called()
+        self.assertTrue(result.get("source_display_only"))
         self.assertIn("https://naruto.fandom.com/wiki/Naruto_Uzumaki", result["jawaban"])
-        self.assertLess(sum(len(m["content"]) for m in chat.call_args.args[0]), 12000)
+        self.assertIn("Naruto is a shinobi from Konohagakure.", result["jawaban"])
         self.assertIn("Naruto Uzumaki", result["jawaban"])
         self.assertFalse(result.get("source_fallback", False))
         offline.assert_not_called()
@@ -756,7 +753,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 response_language="en",
             )
 
-        self.assertEqual(chat.call_count, 2)
+        chat.assert_not_called()
+        self.assertTrue(result.get("source_display_only"))
         self.assertNotIn("research brief", result["jawaban"].lower())
         self.assertNotIn("ai synthesis", result["jawaban"].lower())
         self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
@@ -870,14 +868,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 query, response_language="en", chat_owner_id=7
             )
 
-        self.assertEqual(chat.call_count, 3)
-        for call in chat.call_args_list:
-            self.assertEqual(call.kwargs["tools"], [])
-            self.assertNotIn("max_tokens", call.kwargs)
-            self.assertEqual(call.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
-        self.assertIn("RECOVERY", chat.call_args_list[1].args[0][-1]["content"])
-        self.assertIn("## At a glance", result["jawaban"])
-        self.assertIn("Naruto Uzumaki", result["jawaban"])
+        chat.assert_not_called()
+        self.assertTrue(result.get("source_display_only"))
+        self.assertIn("Naruto Uzumaki is the fictional protagonist", result["jawaban"])
+        self.assertIn("Official franchise information.", result["jawaban"])
         self.assertFalse(result.get("source_fallback", False))
         self.assertEqual(result["research_batches"], 1)
         offline.assert_not_called()
@@ -934,6 +928,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 response_language="en",
             )
         answer = result["jawaban"]
+        chat.assert_not_called()
+        self.assertTrue(result.get("source_display_only"))
         self.assertIn("# Listyo Sigit Prabowo", answer)
         self.assertIn("FULL-WIKIPEDIA-CONTENT", answer)
         self.assertIn("WIKIPEDIA-END-MARKER", answer)
