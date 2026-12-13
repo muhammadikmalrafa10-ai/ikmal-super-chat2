@@ -52,7 +52,7 @@ I18N_PAIRS.push(
   ["Tinggi baris / line height","Line height"],
   ["Jarak antar huruf","Letter spacing"],
   ["Jarak antar paragraf","Paragraph spacing"],
-  ["SIFO — Preview tipografi global","SIFO — Global typography preview"],
+  ["Ikmal Super Chat — Preview tipografi global","Ikmal Super Chat — Global typography preview"],
   ["Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.","Workspace text sample for testing font family, size, weight, line height, and letter spacing. ABC 123 — العربية — 日本語."],
   ["Jarak huruf TTS","TTS letter spacing"],
   ["Tinggi baris TTS","TTS line height"]
@@ -80,13 +80,13 @@ I18N_PAIRS.push(
   ["Pilihan ini mengubah bahasa Web UI. Bahasa suara TTS diatur terpisah.","This changes the Web UI language. TTS voice language is configured separately."],
   ["160 kombinasi neon cyberpunk unik: Tokyo night, synthwave, plasma, toxic circuit, holographic violet, dan lainnya. Pilih satu untuk menerapkan dua warna aksen sekaligus.","160 distinctive cyberpunk neon combinations, including Tokyo night, synthwave, plasma, toxic circuit, and holographic violet. Choose one to apply both accent colors."],
   ["15 gaya visual berbeda. Garis CRT dan scanline hanya aktif pada Cyberpunk.","15 visual styles are available. CRT and scanline effects are enabled only for Cyberpunk."],
-  ["SIFO — Preview tipografi global","SIFO — Global typography preview"],
+  ["Ikmal Super Chat — Preview tipografi global","Ikmal Super Chat — Global typography preview"],
   ["Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.","Workspace sample for testing font family, size, weight, line height, and letter spacing. ABC 123 — العربية — 日本語."],
 );
 
 I18N_PAIRS.push(
   ["Seret untuk memperlebar atau memperkecil menu kiri","Drag to widen or narrow the left navigation"],
-  ["Tulis pesan untuk SIFO…","Write a message to SIFO…"],
+  ["Tulis pesan untuk Ikmal Super Chat…","Write a message to Ikmal Super Chat…"],
   ["Pasang paket sistem espeak-ng untuk mengaktifkan engine ini","Install the espeak-ng system package to enable this engine"],
   ["Jelaskan masalah, kondisi saat ini, batasan, hasil yang diharapkan, dan bukti yang sudah tersedia. Contoh: Rancang arsitektur AI lokal Vulkan yang stabil untuk Debian Testing dengan beberapa GPU AMD/Intel.","Describe the problem, current conditions, constraints, expected outcome, and available evidence. Example: Design a stable Vulkan-based local AI architecture for Debian Testing with multiple AMD/Intel GPUs."],
   ["nama-skill","skill-name"],
@@ -290,7 +290,7 @@ const I18N_MIXED_PAIRS = [
   ["MODULE VISIBILITY","VISIBILITAS MODUL","MODULE VISIBILITY"],
   ["GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL","TIPOGRAFI GLOBAL","GLOBAL TYPOGRAPHY"],
   ["Italic / Miring","Miring","Italic"],
-  ["SIFO full feature workspace","Ruang kerja lengkap SIFO","SIFO full-feature workspace"]
+  ["Ikmal Super Chat workspace","Ruang kerja lengkap Ikmal Super Chat","Ikmal Super Chat full-feature workspace"]
 ,
   ["Alasan / status","Alasan / status","Reason / status"],
   ["Engine / mode","Mesin / mode","Engine / mode"],
@@ -323,7 +323,7 @@ const I18N_MIXED_PAIRS = [
   ["MODULE VISIBILITY","VISIBILITAS MODUL","MODULE VISIBILITY"],
   ["GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL","TIPOGRAFI GLOBAL","GLOBAL TYPOGRAPHY"],
   ["Italic / Miring","Miring","Italic"],
-  ["SIFO full feature workspace","Ruang kerja lengkap SIFO","SIFO full-feature workspace"]
+  ["Ikmal Super Chat workspace","Ruang kerja lengkap Ikmal Super Chat","Ikmal Super Chat full-feature workspace"]
 ,
   ["Model compressor","Kompresor model","Compressor model"],
   ["Ollama Model Center","Pusat Model Ollama","Ollama Model Center"],
@@ -339,20 +339,20 @@ const I18N_MIXED_PAIRS = [
   ["OpenRouter: Gratis","OpenRouter: Gratis","OpenRouter: Free"],
   ["OpenRouter: Berbayar","OpenRouter: Berbayar","OpenRouter: Paid"],
   ["Workspace preferences","Preferensi ruang kerja","Workspace preferences"],
-  ["Personalize SIFO · drag header to move","Personalisasi SIFO · seret header untuk memindahkan","Personalize SIFO · drag header to move"],
+  ["Personalize Ikmal Super Chat · drag header to move","Personalisasi Ikmal Super Chat · seret header untuk memindahkan","Personalize Ikmal Super Chat · drag header to move"],
   ["UI Customizer 2.0","Kustomisasi UI 2.0","UI Customizer 2.0"],
   ["✥ Edit layout","✥ Edit tata letak","✥ Edit layout"],
   ["Advanced Layout & Visibility","Tata Letak Lanjutan & Visibilitas","Advanced Layout & Visibility"],
   ["Ultimate AI workspace","Ruang kerja AI Ultimate","Ultimate AI workspace"],
   ["Chat Workspace","Ruang kerja chat","Chat Workspace"],
-  ["SIFO • FLOSS AI Workspace","SIFO • Ruang Kerja AI FLOSS","SIFO • FLOSS AI Workspace"],
+  ["Ikmal Super Chat • FLOSS AI Workspace","Ikmal Super Chat • Ruang Kerja AI FLOSS","Ikmal Super Chat • FLOSS AI Workspace"],
   ["Violet","Ungu","Violet"],
   ["Blue","Biru","Blue"],
   ["Emerald","Zamrud","Emerald"],
   ["Rose","Mawar","Rose"],
   ["Amber","Ambar","Amber"],
   ["Language / Bahasa","Bahasa","Language"],
-  ["SIFO full feature workspace","Ruang kerja SIFO dengan fitur lengkap","SIFO full-featured workspace"],
+  ["Ikmal Super Chat workspace","Ruang kerja Ikmal Super Chat dengan fitur lengkap","SIFO full-featured workspace"],
   ["🇮🇩 Bahasa Indonesia","🇮🇩 Bahasa Indonesia","🇮🇩 Indonesian"],
   ["🇬🇧 English","🇬🇧 Inggris","🇬🇧 English"],
   ["Monospace fonts","Font monospace","Monospace fonts"],
@@ -1046,7 +1046,7 @@ function App(){
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.uiStyle==="cyberpunk"?prefs.scanlines/180:0}}/>
     <header className="topbar" style={{"--sifo-header-height":headerHeight+"px","--header-scale":Math.max(.38,Math.min(1.5,headerHeight/74))}}>
       <button className="hamburger" onClick={()=>setSidebar(v=>!v)} aria-label={sidebar?"Tutup navigasi":"Buka navigasi"} aria-expanded={sidebar} title={sidebar?"Tutup panel kiri":"Buka panel kiri"}>☰</button>
-      <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
+      <div className="brand" aria-label="Ikmal Super Chat"><div className="brand-logo">I</div><div className="brand-wordmark"><strong>Ikmal Super Chat</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
       <div className="top-actions"><button type="button" className="top-icon tts-visibility-toggle" aria-label={prefs.ttsVisible===false?"Tampilkan panel TTS":"Sembunyikan panel TTS"} aria-pressed={prefs.ttsVisible!==false} title={prefs.ttsVisible===false?"Tampilkan TTS":"Sembunyikan TTS"} onClick={()=>update("ttsVisible",prefs.ttsVisible===false)}><span aria-hidden="true">♫</span><span className="tts-toggle-label">TTS</span></button><button type="button" className="top-icon token-status-toggle" aria-label={compressionVisible?"Sembunyikan status token dan compressor":"Tampilkan status token dan compressor"} aria-pressed={compressionVisible} title={compressionVisible?"Sembunyikan status token":"Tampilkan status token"} onClick={()=>{if(active!=="chat")go("chat");const next=!compressionVisible;try{localStorage.setItem("sifo-show-compression-monitor",next?"1":"0")}catch{}setCompressionVisible(next)}}><span aria-hidden="true">#</span></button><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
       <div className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label="Tarik batas bawah untuk mengubah tinggi header" aria-valuemin={28} aria-valuemax={240} aria-valuenow={headerHeight} title="Tarik area bawah header ke atas atau ke bawah" onPointerDown={startHeaderResize} onPointerMove={moveHeaderResize} onPointerUp={finishHeaderResize} onPointerCancel={cancelHeaderResize} onLostPointerCapture={cancelHeaderResize} onKeyDown={resizeHeaderKeyboard}><span className="resize-grip"/></div>
@@ -1073,9 +1073,9 @@ function App(){
         onLostPointerCapture={e=>{e.currentTarget.dataset.resizing="false";}}
       />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
-        {active!=="code-studio"&&<div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / <span>SESSION</span></div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>}
-        <div className="legacy-frame-wrap" style={{display:active==="code-studio"?"none":"block"}}><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
-        <div className="legacy-frame-wrap code-frame-wrap" style={{display:active==="code-studio"?"block":"none"}}><iframe ref={codeFrame} title="SIFO Code Studio" src="/coding-studio/" loading="lazy" onLoad={()=>{const d=codeFrame.current?.contentDocument;if(d)translateDocument(d,prefs.language||"id")}} allow="clipboard-read; clipboard-write" /></div>
+        {active!=="code-studio"&&<div className="workspace-heading"><div><div className="overline">IKMAL SUPER CHAT / {active.toUpperCase()} / <span>SESSION</span></div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>}
+        <div className="legacy-frame-wrap" style={{display:active==="code-studio"?"none":"block"}}><iframe ref={frame} title="Ikmal Super Chat workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
+        <div className="legacy-frame-wrap code-frame-wrap" style={{display:active==="code-studio"?"block":"none"}}><iframe ref={codeFrame} title="Ikmal Super Chat Code Studio" src="/coding-studio/" loading="lazy" onLoad={()=>{const d=codeFrame.current?.contentDocument;if(d)translateDocument(d,prefs.language||"id")}} allow="clipboard-read; clipboard-write" /></div>
         {!legacyReady&&active!=="code-studio"&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
       </main>
     </div>
@@ -1099,7 +1099,7 @@ function App(){
         <label className="range-label">Tinggi baris / line height <b>{Number(prefs.lineHeight).toFixed(2)}</b><input type="range" min="1.1" max="2" step="0.05" value={prefs.lineHeight} onChange={e=>update("lineHeight",+e.target.value)}/></label>
         <label className="range-label">Jarak antar huruf <b>{Number(prefs.letterSpacing).toFixed(2)}em</b><input type="range" min="-0.05" max="0.15" step="0.01" value={prefs.letterSpacing} onChange={e=>update("letterSpacing",+e.target.value)}/></label>
         <label className="range-label">Jarak antar paragraf <b>{Number(prefs.paragraphSpacing).toFixed(2)}em</b><input type="range" min="0" max="2" step="0.05" value={prefs.paragraphSpacing} onChange={e=>update("paragraphSpacing",+e.target.value)}/></label>
-        <div className="font-preview" style={{fontFamily:prefs.fontFamily,fontSize:prefs.font,fontWeight:prefs.fontWeight,fontStyle:prefs.fontStyle,lineHeight:prefs.lineHeight,letterSpacing:prefs.letterSpacing+"em"}}><b style={{fontFamily:prefs.headingFont,fontWeight:prefs.headingWeight}}>SIFO — Preview tipografi global</b><p>Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.</p><code style={{fontFamily:prefs.monoFont,fontSize:prefs.codeFontSize}}>sudo systemctl status sifo-super-chat</code></div>
+        <div className="font-preview" style={{fontFamily:prefs.fontFamily,fontSize:prefs.font,fontWeight:prefs.fontWeight,fontStyle:prefs.fontStyle,lineHeight:prefs.lineHeight,letterSpacing:prefs.letterSpacing+"em"}}><b style={{fontFamily:prefs.headingFont,fontWeight:prefs.headingWeight}}>Ikmal Super Chat — Preview tipografi global</b><p>Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.</p><code style={{fontFamily:prefs.monoFont,fontSize:prefs.codeFontSize}}>sudo systemctl status sifo-super-chat</code></div>
       </div>
       <div className="custom-section"><h3>KARAOKE / TTS TYPOGRAPHY</h3><p className="palette-caption">Atur tampilan teks yang sedang dibacakan. Pengaturan tersimpan otomatis di browser ini.</p><label className="switch-row">Jenis huruf<select value={prefs.ttsFont} onChange={e=>update("ttsFont",e.target.value)}><option value="Arial, sans-serif">Arial · System</option><optgroup label="100 Google Fonts">{TTS_FONTS.map(font=><option key={font} value={`'${font}', sans-serif`}>{font}</option>)}</optgroup><option value="Verdana, sans-serif">Verdana · System</option><option value="Tahoma, sans-serif">Tahoma · System</option><option value="Georgia, serif">Georgia · System</option><option value="monospace">Monospace · System</option></select></label><label className="range-label">Ukuran huruf <b>{prefs.ttsFontSize}px</b><input type="range" min="12" max="32" step="1" value={prefs.ttsFontSize} onChange={e=>update("ttsFontSize",+e.target.value)}/></label><label className="range-label">Tinggi panel TTS <b>{prefs.ttsHeight}px</b><input type="range" min="36" max="110" step="1" value={prefs.ttsHeight} onChange={e=>update("ttsHeight",+e.target.value)}/></label><label className="switch-row">Ketebalan huruf<select value={String(prefs.ttsWeight)} onChange={e=>update("ttsWeight",+e.target.value)}><option value="400">Normal</option><option value="500">Sedang</option><option value="600">Semi-bold</option><option value="700">Bold</option><option value="800">Extra bold</option></select></label><div className="color-row"><label>Warna teks TTS<input type="color" value={prefs.ttsColor} onChange={e=>update("ttsColor",e.target.value)}/></label></div><label className="switch-row">Perataan teks<select value={prefs.ttsAlign} onChange={e=>update("ttsAlign",e.target.value)}><option value="center">Tengah</option><option value="left">Kiri</option></select></label><label className="range-label">Jarak huruf TTS <b>{Number(prefs.ttsLetterSpacing||0).toFixed(2)}em</b><input type="range" min="-0.05" max="0.15" step="0.01" value={prefs.ttsLetterSpacing||0} onChange={e=>update("ttsLetterSpacing",+e.target.value)}/></label><label className="range-label">Tinggi baris TTS <b>{Number(prefs.ttsLineHeight||1.15).toFixed(2)}</b><input type="range" min="1" max="1.8" step="0.05" value={prefs.ttsLineHeight||1.15} onChange={e=>update("ttsLineHeight",+e.target.value)}/></label><div className="tts-font-preview" style={{"--sifo-preview-tts-font":prefs.ttsFont,"--sifo-preview-tts-size":prefs.ttsFontSize+"px","--sifo-preview-tts-weight":prefs.ttsWeight,"--sifo-preview-tts-color":prefs.ttsColor,"--sifo-preview-tts-align":prefs.ttsAlign,"--sifo-preview-tts-line-height":prefs.ttsLineHeight||1.15,"--sifo-preview-tts-letter-spacing":(prefs.ttsLetterSpacing||0)+"em",padding:"9px",borderRadius:"8px",background:"rgba(5,14,28,.7)",border:"1px solid var(--line)"}}>Contoh teks Karaoke TTS</div></div>
       <div className="custom-section"><h3>MODULE VISIBILITY</h3><div className="visibility-grid">{NAV.map(n=><label key={n.id}><input type="checkbox" checked={!prefs.hidden.includes(n.id)} onChange={()=>toggleHidden(n.id)}/>{n.label}</label>)}</div></div>
