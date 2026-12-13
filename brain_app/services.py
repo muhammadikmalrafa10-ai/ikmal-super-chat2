@@ -2427,10 +2427,10 @@ def _split_research_text(text, max_chars=12000):
     return [chunk for chunk in chunks if chunk]
 
 
-def _build_biography_evidence_batches(pages, max_chars=16000):
+def _build_biography_evidence_batches(pages, max_chars=20000):
     batches, current, size = [], [], 0
     for page in pages:
-        parts = _split_research_text(page.get("text") or "", 12000)
+        parts = _split_research_text(page.get("text") or "", 14000)
         for index, part in enumerate(parts, start=1):
             block = (
                 f"SOURCE: {page['title']}\nURL: {page['url']}\n"
