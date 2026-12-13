@@ -2673,6 +2673,16 @@ def _run_explicit_biography_research(
     sources = list(getattr(evidence, "sources", []) or [])
     archive_bytes = getattr(evidence, "archive_bytes", None)
     archive_error = str(getattr(evidence, "archive_error", "") or "")
+    if progress_callback:
+        full_pages = sum(1 for source in sources if source.get("downloaded"))
+        progress_callback(
+            "research_complete",
+            (
+                f"Collected {len(sources)} source records; {full_pages} full pages downloaded."
+                if (progress_language or language) == "en"
+                else f"Terkumpul {len(sources)} catatan sumber; {full_pages} halaman berhasil diunduh penuh."
+            ),
+        )
     if not str(evidence or "").strip():
         return {
             "jawaban": _public_biography_unavailable_response(query, language),
@@ -3116,7 +3126,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     # Reuse trustworthy saved context for ordinary questions, including biographies.
     # An explicit current-source request above is the only path that bypasses memory.
-    report("memory_lookup", "Memeriksa jawaban relevan dari riwayat lokal dan pengetahuan bersama.")
+    report(
+        "memory_lookup",
+        (
+            f"Found {len(saved_chat_results)} relevant saved answer(s) in local and shared knowledge."
+            if progress_language == "en"
+            else f"Ditemukan {len(saved_chat_results)} jawaban tersimpan yang relevan di pengetahuan lokal dan bersama."
+        ),
+    )
     try:
         from . import chat_memory
         saved_chat_results = _retrieve_saved_chat_history(
