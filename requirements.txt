@@ -16,3 +16,4 @@ litellm[proxy]
 pypdf>=5.0
 gunicorn>=22.0
 tree-sitter-language-pack
+readability-lxml>=0.8.1
