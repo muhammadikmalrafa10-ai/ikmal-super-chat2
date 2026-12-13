@@ -225,6 +225,20 @@ body.history-hidden #chat-history{display:none!important}
  #page-chat .article-body td{padding:9px 11px}
 }
 @media(prefers-reduced-motion:reduce){#page-chat .article-body *{scroll-behavior:auto!important;transition:none!important}}
+/* Comfortable paragraph rhythm and readable line length for long source articles. */
+#page-chat .article-body{flow-root:normal}
+#page-chat .article-body>p{width:auto;max-width:78ch;margin:0 0 1.38em;line-height:1.82;letter-spacing:.006em;text-align:left;overflow-wrap:break-word}
+#page-chat .article-body>p+p{margin-top:.12em}
+#page-chat .article-body>h2+ p,#page-chat .article-body>h3+ p,#page-chat .article-body>h4+ p{margin-top:.12em}
+#page-chat .article-body.has-article-title>p:first-of-type{max-width:78ch;margin-bottom:1.55em;line-height:1.84}
+#page-chat .article-body td p{width:auto;max-width:none;margin:0 0 .45em;line-height:1.58;letter-spacing:0}
+#page-chat .article-body blockquote p{max-width:none;margin-bottom:.35em;line-height:1.7}
+#page-chat .article-body li{max-width:82ch}
+@media(max-width:760px){
+ #page-chat .article-body>p{max-width:100%;margin-bottom:1.18em;line-height:1.76;letter-spacing:0}
+ #page-chat .article-body.has-article-title>p:first-of-type{max-width:100%;margin-bottom:1.3em;line-height:1.78}
+ #page-chat .article-body td p{margin-bottom:.4em;line-height:1.55}
+}
 /* Wikipedia-style TOC: anchored in the upper-right corner of each article. */
 #page-chat .article-toc{
  float:right;
