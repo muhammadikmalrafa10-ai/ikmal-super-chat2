@@ -12,6 +12,8 @@ from readability import Document
 import json
 import logging
 import uuid
+import hashlib
+import time
 import os
 import signal
 import subprocess
@@ -51,6 +53,110 @@ CHAT_CANCELLED_ID = "Generasi dihentikan. Tekan Retry untuk mencoba lagi."
 
 _CHAT_UPLOAD_LOCK = threading.Lock()
 _ACTIVE_CHAT_UPLOADS = set()
+
+# Short-lived, bounded karaoke cache: a retry after a dropped HTTP connection can
+# reuse the completed synthesis instead of running Piper/eSpeak a second time.
+_TTS_CACHE_LOCK = threading.RLock()
+_TTS_RESULT_CACHE = {}
+_TTS_IN_FLIGHT = {}
+_TTS_CACHE_TTL_SECONDS = 180.0
+_TTS_CACHE_MAX_ITEMS = 4
+_TTS_CACHE_MAX_BYTES = 32 * 1024 * 1024
+_TTS_CACHE_TOTAL_BYTES = 48 * 1024 * 1024
+_TTS_IN_FLIGHT_WAIT_SECONDS = 600.0
+_TTS_CACHE_BYTES = 0
+
+
+def _karaoke_request_key(text, language, voice_id, engine):
+    payload = json.dumps(
+        [str(engine), str(language), str(voice_id), str(text)],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _prune_karaoke_cache(now=None):
+    global _TTS_CACHE_BYTES
+    now = time.monotonic() if now is None else now
+    for key, item in list(_TTS_RESULT_CACHE.items()):
+        if item["expires_at"] <= now:
+            _TTS_CACHE_BYTES -= item["size"]
+            _TTS_RESULT_CACHE.pop(key, None)
+    while (
+        len(_TTS_RESULT_CACHE) > _TTS_CACHE_MAX_ITEMS
+        or _TTS_CACHE_BYTES > _TTS_CACHE_TOTAL_BYTES
+    ):
+        oldest_key = next(iter(_TTS_RESULT_CACHE), None)
+        if oldest_key is None:
+            break
+        oldest = _TTS_RESULT_CACHE.pop(oldest_key)
+        _TTS_CACHE_BYTES -= oldest["size"]
+
+
+def _get_karaoke_cache(key):
+    with _TTS_CACHE_LOCK:
+        _prune_karaoke_cache()
+        item = _TTS_RESULT_CACHE.get(key)
+        if item is None:
+            return None
+        return item["wav"], item["timeline"]
+
+
+def _store_karaoke_cache(key, wav, timeline):
+    global _TTS_CACHE_BYTES
+    size = len(wav)
+    if size <= 0 or size > _TTS_CACHE_MAX_BYTES:
+        return
+    with _TTS_CACHE_LOCK:
+        _prune_karaoke_cache()
+        previous = _TTS_RESULT_CACHE.pop(key, None)
+        if previous is not None:
+            _TTS_CACHE_BYTES -= previous["size"]
+        _TTS_RESULT_CACHE[key] = {
+            "wav": wav,
+            "timeline": timeline,
+            "size": size,
+            "expires_at": time.monotonic() + _TTS_CACHE_TTL_SECONDS,
+        }
+        _TTS_CACHE_BYTES += size
+        _prune_karaoke_cache()
+
+
+def _reserve_karaoke_request(key):
+    with _TTS_CACHE_LOCK:
+        _prune_karaoke_cache()
+        cached = _TTS_RESULT_CACHE.get(key)
+        if cached is not None:
+            return "cached", (cached["wav"], cached["timeline"]), None
+        active = _TTS_IN_FLIGHT.get(key)
+        if active is not None:
+            return "waiting", None, active
+        active = {"event": threading.Event(), "result": None}
+        _TTS_IN_FLIGHT[key] = active
+        return "owner", None, active
+
+
+def _finish_karaoke_request(key, active, result):
+    with _TTS_CACHE_LOCK:
+        active["result"] = result
+        if _TTS_IN_FLIGHT.get(key) is active:
+            _TTS_IN_FLIGHT.pop(key, None)
+        active["event"].set()
+
+
+def _karaoke_json_response(wav, timeline, engine, voice_id, language, cache_status):
+    import base64
+    response = JsonResponse({
+        "audio_b64": base64.b64encode(wav).decode(),
+        "timeline": timeline,
+        "durasi": timeline[-1]["selesai"] if timeline else 0,
+        "engine": engine,
+        "voice_id": voice_id,
+        "bahasa": language,
+    })
+    response["X-SIFO-TTS-Cache"] = cache_status
+    return response
 
 
 def _claim_chat_upload(owner_id, conversation_id):
@@ -1300,6 +1406,28 @@ def api_suara_karaoke(request):
         if media_engine._normalize_tts_language(selected["language"]).lower() != media_engine._normalize_tts_language(language).lower():
             return _bad("Bahasa tidak sesuai dengan voice eSpeak NG yang dipilih.")
 
+    cache_key = _karaoke_request_key(data["teks"], language, voice_id, engine)
+    mode, cached_result, active = _reserve_karaoke_request(cache_key)
+    if mode == "cached":
+        wav, timeline = cached_result
+        return _karaoke_json_response(wav, timeline, engine, voice_id, language, "HIT")
+
+    if mode == "waiting":
+        if not active["event"].wait(_TTS_IN_FLIGHT_WAIT_SECONDS):
+            return _bad(
+                "Sintesis TTS yang sama masih berjalan di server. Sambungkan kembali lalu tekan Dengarkan lagi.",
+                status=503,
+            )
+        completed = active.get("result")
+        if completed is None:
+            return _bad(
+                "Sintesis TTS sebelumnya gagal sebelum selesai. Tekan Dengarkan lagi untuk mencoba ulang.",
+                status=503,
+            )
+        wav, timeline = completed
+        return _karaoke_json_response(wav, timeline, engine, voice_id, language, "SHARED")
+
+    completed_result = None
     try:
         wav, timeline = media_engine.karaoke_wav(
             data["teks"],
@@ -1307,6 +1435,9 @@ def api_suara_karaoke(request):
             voice_id,
             engine=engine,
         )
+        completed_result = (wav, timeline)
+        _store_karaoke_cache(cache_key, wav, timeline)
+        return _karaoke_json_response(wav, timeline, engine, voice_id, language, "MISS")
     except RuntimeError as e:
         return _bad(str(e), status=503)
     except ValueError as e:
@@ -1314,16 +1445,8 @@ def api_suara_karaoke(request):
     except Exception as e:
         logger.exception("%s karaoke synthesis failed", engine)
         return _bad(f"Gagal membuat audio karaoke dengan {engine}: {e}", status=503)
-
-    import base64
-    return JsonResponse({
-        "audio_b64": base64.b64encode(wav).decode(),
-        "timeline": timeline,
-        "durasi": timeline[-1]["selesai"] if timeline else 0,
-        "engine": engine,
-        "voice_id": voice_id,
-        "bahasa": language,
-    })
+    finally:
+        _finish_karaoke_request(cache_key, active, completed_result)
 
 # ===================== TERMINAL CLI =====================
 
