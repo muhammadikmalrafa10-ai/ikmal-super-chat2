@@ -1648,14 +1648,33 @@ def api_chat_upload(request):
         finally:
             db.close()
 
-        try:
-            with ollama_request_scope(owner_id, request_id):
-                hasil = proses_chat_ai(
-                    pesan, riwayat, summary_context, summary_through,
-                    response_language=language,
-                    chat_owner_id=owner_id,
-                    chat_conversation_id=conversation_id,
-                )
+        # A direct URL request is a browser page-view operation, not an AI
+        # research/summarization task. Persist the turn normally, then return a
+        # marker that the chat UI renders as the original live web page.
+        direct_page = re.fullmatch(
+            r"\\s*(?:(?:buka|tampilkan|lihat|kunjungi|open|show|visit)\\s+)?"
+            r"(https?://[^\\s<>\\\"]+)\\s*",
+            original_message,
+            flags=re.IGNORECASE,
+        ) if not berkas and not is_retry else None
+        if direct_page:
+            page_url = direct_page.group(1).rstrip(".,;)")
+            hasil = {
+                "jawaban": f"[[SIFO_WEB_PAGE_URL:{page_url}]]",
+                "otak": "SIFO Web Viewer · tanpa AI",
+                "gpu": None,
+                "compression": {},
+                "web_viewer": True,
+            }
+        else:
+            try:
+                with ollama_request_scope(owner_id, request_id):
+                    hasil = proses_chat_ai(
+                        pesan, riwayat, summary_context, summary_through,
+                        response_language=language,
+                        chat_owner_id=owner_id,
+                        chat_conversation_id=conversation_id,
+                    )
         except OllamaRequestCancelled:
             try:
                 _persist_chat_assistant_status(conversation_id, assistant_message_id, cancelled_text, request_id, "retryable")
@@ -1679,7 +1698,7 @@ def api_chat_upload(request):
                 "retryable": True,
             }, status=502)
 
-        gpu_error = _require_full_vulkan_gpu(hasil)
+        gpu_error = None if hasil.get("web_viewer") else _require_full_vulkan_gpu(hasil)
         if gpu_error is not None:
             try:
                 _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text, request_id, "retryable")
