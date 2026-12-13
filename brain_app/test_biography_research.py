@@ -910,6 +910,31 @@ class PublicBiographyResearchTests(SimpleTestCase):
         offline.assert_not_called()
 
 
+
+    def test_complete_source_fallback_formats_wikipedia_sections_and_exact_source_images(self):
+        evidence = (
+            "SOURCE: Ahrie Sonta Nasution - Wikipedia bahasa Indonesia\n"
+            "URL: https://id.wikipedia.org/wiki/Ahrie_Sonta_Nasution\n"
+            "SOURCE IMAGES (use only these exact URLs; never invent image URLs):\n"
+            "• Ahrie Sonta | https://upload.wikimedia.org/wikipedia/commons/f/f2/Ahrie_Sonta.jpg\n\n"
+            "Ahrie Sonta Nasution Ahrie pada tahun 2018 Kepala Divisi Hukum. "
+            "Kehidupan awal dan pendidikan Ahrie lahir di Bandung. "
+            "Karier Ahrie bertugas di Jawa Barat. "
+            "Kontroversi Artikel utama: Peristiwa penyadapan Indonesia 2026. "
+            "Referensi ↑ Sumber pertama. ↑ Sumber kedua."
+        )
+        answer = services._biography_complete_source_fallback(
+            evidence, "Who is Ahrie Sonta Nasution?", "id"
+        )
+        self.assertIn("![Ahrie Sonta](https://upload.wikimedia.org/wikipedia/commons/f/f2/Ahrie_Sonta.jpg)", answer)
+        self.assertIn("## Kehidupan awal dan pendidikan", answer)
+        self.assertIn("## Karier", answer)
+        self.assertIn("## Kontroversi", answer)
+        self.assertIn("## Referensi", answer)
+        self.assertIn("1. Sumber pertama.", answer)
+        self.assertIn("2. Sumber kedua.", answer)
+        self.assertIn("Ahrie lahir di Bandung.", answer)
+
     def test_synthesis_failure_shows_complete_source_pages_not_internal_status(self):
         evidence = (
             "SOURCE: English Wikipedia — Listyo Sigit Prabowo\n"
