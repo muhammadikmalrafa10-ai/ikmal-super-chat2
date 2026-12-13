@@ -1557,7 +1557,22 @@ function addMessage(text,role,fileName){
  $('welcome')?.remove();const row=document.createElement('div');row.className='msg-row '+role;
  const bubble=document.createElement('div');bubble.className='bubble';
  if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}
- const c=document.createElement('div');c.className='message-content';if(role==='ai')renderMarkdownArticle(c,text);else c.textContent=String(text??'');bubble.append(c);
+ const c=document.createElement('div');c.className='message-content';
+ if(role==='ai'){
+  const pageMatch=String(text??'').trim().match(/^\\[\\[SIFO_WEB_PAGE_URL:(https?:\\/\\/[^\\s<>]+)\\]\\]$/);
+  if(pageMatch){
+   const pageUrl=pageMatch[1];
+   const frame=document.createElement('iframe');frame.className='sifo-web-page-frame';
+   frame.src=pageUrl;frame.title='Web page: '+pageUrl;frame.loading='lazy';
+   frame.referrerPolicy='strict-origin-when-cross-origin';frame.allowFullscreen=true;
+   frame.style.cssText='display:block;width:100%;height:min(78vh,900px);min-height:560px;border:1px solid var(--border-color,#ccc);border-radius:12px;background:#fff';
+   const open=document.createElement('a');open.href=pageUrl;open.target='_blank';open.rel='noopener noreferrer';
+   open.textContent='Jika situs menolak tampilan tersemat, buka halaman asli di tab baru.';
+   open.style.cssText='display:block;margin:8px 0;color:var(--accent,#2563eb);overflow-wrap:anywhere';
+   c.append(frame,open);
+  }else renderMarkdownArticle(c,text);
+ }else c.textContent=String(text??'');
+ bubble.append(c);
  const actions=document.createElement('div');actions.className='bubble-actions';
  const ttsActions=document.createElement('div');ttsActions.className='bubble-action-group bubble-tts-actions';
  const utilityActions=document.createElement('div');utilityActions.className='bubble-action-group bubble-utility-actions';
