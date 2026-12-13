@@ -233,6 +233,9 @@ body.history-hidden #chat-history{display:none!important}
 .ai-progress-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent);animation:sifo-progress-pulse 1.4s ease-in-out infinite}
 .ai-progress-detail{padding-left:16px;overflow-wrap:anywhere}
 .ai-progress-stage{padding-left:16px;color:var(--accent);font-size:10px;font-weight:700}
+.ai-progress-steps{display:grid;gap:4px;padding-left:16px}
+.ai-progress-step{position:relative;padding-left:10px;color:var(--muted);font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+.ai-progress-step:before{content:"";position:absolute;left:0;top:.55em;width:4px;height:4px;border-radius:50%;background:var(--accent);opacity:.8}
 @keyframes sifo-progress-pulse{50%{opacity:.35;transform:scale(.8)}}
 @media(prefers-reduced-motion:reduce){.ai-progress-dot{animation:none}}
 .model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:11px}
@@ -1600,7 +1603,8 @@ function addMessage(text,role,fileName){
   head.append(dot,label);
   const stage=document.createElement('div');stage.className='ai-progress-stage';
   const detail=document.createElement('div');detail.className='ai-progress-detail';
-  progress.append(head,stage,detail);
+  const steps=document.createElement('div');steps.className='ai-progress-steps';
+  progress.append(head,stage,detail,steps);
  }
  row.append(bubble);if(progress)row.append(progress);row.append(meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c,progress};
 }
@@ -1832,8 +1836,15 @@ function renderAiProgress(root,payload={}){
  };
  const label=root.querySelector('.ai-progress-label'),stageNode=root.querySelector('.ai-progress-stage'),detailNode=root.querySelector('.ai-progress-detail');
  if(label)label.textContent=labels[stage]||labels.processing;
- if(stageNode)stageNode.textContent=stage.replaceAll('_',' ').toUpperCase();
+ if(stageNode)stageNode.textContent=english?'LATEST ACTIVITY':'AKTIVITAS TERBARU';
  if(detailNode)detailNode.textContent=detail;
+ const steps=root.querySelector('.ai-progress-steps'),key=stage+'\\n'+detail;
+ if(steps&&root.dataset.lastProgressKey!==key){
+  const item=document.createElement('div');item.className='ai-progress-step';
+  item.textContent=(labels[stage]||labels.processing)+(detail?' — '+detail:'');
+  steps.append(item);while(steps.children.length>6)steps.firstElementChild.remove();
+  root.dataset.lastProgressKey=key;
+ }
  root.dataset.stage=stage;
 }
 async function send(options={}){
