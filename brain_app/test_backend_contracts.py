@@ -5,6 +5,7 @@ import os
 import wave
 import stat
 import tempfile
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -404,6 +405,97 @@ class VoiceProfileTests(SimpleTestCase):
         (self.models / "voice.onnx.json").write_text("{}")
         media.simpan_voice_profile("Voice", "en", "voice.onnx")
         self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+
+
+class KaraokeRequestRecoveryTests(SimpleTestCase):
+    def setUp(self):
+        with views._TTS_CACHE_LOCK:
+            views._TTS_RESULT_CACHE.clear()
+            views._TTS_IN_FLIGHT.clear()
+            views._TTS_CACHE_BYTES = 0
+
+    def tearDown(self):
+        self.setUp()
+
+    def _post_karaoke(self, payload):
+        request = RequestFactory().post(
+            "/api/suara/karaoke/",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        request.user = SimpleNamespace(is_authenticated=True)
+        return views.api_suara_karaoke(request)
+
+    def test_karaoke_retry_reuses_completed_audio_for_identical_text_and_voice(self):
+        payload = {
+            "teks": "Halo dunia.",
+            "bahasa": "id",
+            "voice_id": "id",
+            "engine": "piper",
+        }
+        timeline = [{
+            "teks": "Halo dunia.",
+            "mulai": 0.0,
+            "selesai": 1.0,
+            "indeks_mulai": 0,
+            "indeks_selesai": 11,
+        }]
+        with patch.object(media, "daftar_voice", return_value=[{
+            "id": "id", "available": True, "language": "id",
+        }]), patch.object(
+            media, "karaoke_wav", return_value=(b"RIFF-test-audio", timeline)
+        ) as synthesize:
+            first = self._post_karaoke(payload)
+            retry = self._post_karaoke(payload)
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(first["X-SIFO-TTS-Cache"], "MISS")
+        self.assertEqual(retry["X-SIFO-TTS-Cache"], "HIT")
+        self.assertEqual(
+            json.loads(first.content)["audio_b64"],
+            json.loads(retry.content)["audio_b64"],
+        )
+        synthesize.assert_called_once_with(
+            "Halo dunia.", "id", "id", engine="piper",
+        )
+
+    def test_same_karaoke_request_joins_an_in_flight_synthesis(self):
+        key = views._karaoke_request_key("Halo.", "id", "id", "piper")
+        first_mode, _, first = views._reserve_karaoke_request(key)
+        second_mode, _, second = views._reserve_karaoke_request(key)
+        self.assertEqual(first_mode, "owner")
+        self.assertEqual(second_mode, "waiting")
+        self.assertIs(first, second)
+
+        result = (b"RIFF-test-audio", [{"teks": "Halo."}])
+        views._finish_karaoke_request(key, first, result)
+
+        self.assertTrue(second["event"].is_set())
+        self.assertEqual(second["result"], result)
+
+    def test_karaoke_cache_key_changes_when_voice_or_engine_changes(self):
+        base = views._karaoke_request_key("Halo.", "id", "voice-a", "piper")
+        self.assertNotEqual(
+            base, views._karaoke_request_key("Halo.", "id", "voice-b", "piper")
+        )
+        self.assertNotEqual(
+            base, views._karaoke_request_key("Halo.", "id", "voice-a", "espeak-ng")
+        )
+
+
+class TTSConnectionRecoveryContractTests(SimpleTestCase):
+    def test_intentional_karaoke_abort_is_not_reported_as_a_network_failure(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("if(cause?.name==='AbortError')throw cause;", source)
+
+    def test_karaoke_network_errors_explain_safe_retry_and_cache_reuse(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("The TTS connection was interrupted.", source)
+        self.assertIn("completed audio for the same text and voice will be reused.", source)
+        self.assertIn("readApiJson(response,'/api/suara/karaoke/')", source)
 
 
 class VoiceSynthesisTests(SimpleTestCase):
