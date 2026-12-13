@@ -13,6 +13,7 @@ import tempfile
 import threading
 import wave
 import hashlib
+import inspect
 import requests
 
 from .services import get_db, VAULTS_DIR, safe_filename, commit_sqlite_dan_mindmap_ke_git
@@ -694,9 +695,31 @@ def _pecah_segment_dengan_offset(teks, maks_kata=12):
 
 
 def _sintesis_piper(voice, teks):
+    """Create a valid Piper WAV even when input phonemizes to no audio chunks.
+
+    Initialize the mono/16-bit WAV format from the loaded voice config before
+    synthesis. Some Piper versions only set the format after the first chunk.
+    """
+    sample_rate = getattr(getattr(voice, "config", None), "sample_rate", None)
+    if not sample_rate:
+        raise RuntimeError("Konfigurasi sample rate model Piper tidak tersedia.")
+
+    synthesize_wav = voice.synthesize_wav
+    try:
+        supports_set_wav_format = "set_wav_format" in inspect.signature(synthesize_wav).parameters
+    except (TypeError, ValueError):
+        supports_set_wav_format = False
+
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav_file:
-        voice.synthesize_wav(teks, wav_file)
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(int(sample_rate))
+        if supports_set_wav_format:
+            synthesize_wav(teks, wav_file, set_wav_format=False)
+        else:
+            # Backward compatibility with Piper versions without this keyword.
+            synthesize_wav(teks, wav_file)
     return buf.getvalue()
 
 
@@ -826,6 +849,7 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
 
     segments = _pecah_segment_dengan_offset(teks)
     silence_frames = None
+    audible_segment_count = 0
     for segment_index, (segment, char_start, char_end) in enumerate(segments):
         if engine == "piper":
             audio = _sintesis_piper(voice, segment)
@@ -846,16 +870,28 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
                     raise RuntimeError("Format audio antarsegmen TTS tidak konsisten.")
                 if current_params[3] != "NONE":
                     raise RuntimeError("Format audio TTS harus PCM tanpa kompresi.")
-                raw_frames = wav_file.readframes(wav_file.getnframes())
-                duration = wav_file.getnframes() / float(wav_file.getframerate())
+                frame_count = wav_file.getnframes()
+                raw_frames = wav_file.readframes(frame_count)
+                duration = frame_count / float(wav_file.getframerate())
         except (wave.Error, EOFError) as exc:
             raise RuntimeError(f"Engine {engine} menghasilkan WAV yang tidak valid: {exc}") from exc
 
+        # A valid zero-frame WAV is possible when Piper receives punctuation-only
+        # text or a fragment with no phonemes. Skip that fragment and keep going.
         if not raw_frames or duration <= 0:
-            raise RuntimeError(f"Engine {engine} menghasilkan segmen audio kosong.")
+            continue
+
+        if audible_segment_count:
+            if silence_frames is None:
+                frame_width = params[0] * params[1]
+                silence_sample = b"\x80" if params[1] == 1 else b"\x00"
+                silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_WORD_PAUSE_SECONDS))
+            frames.append(silence_frames)
+            offset += KARAOKE_WORD_PAUSE_SECONDS
+
         raw_frames = _fade_pcm_edges(
             raw_frames, params,
-            fade_in=segment_index > 0,
+            fade_in=audible_segment_count > 0,
             fade_out=segment_index < len(segments) - 1,
         )
         frames.append(raw_frames)
@@ -865,19 +901,16 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
             "selesai": round(offset + duration, 3),
             "indeks_mulai": char_start,
             "indeks_selesai": char_end,
-            "jeda_sebelum": KARAOKE_WORD_PAUSE_SECONDS if segment_index else 0.0,
+            "jeda_sebelum": KARAOKE_WORD_PAUSE_SECONDS if audible_segment_count else 0.0,
         })
         offset += duration
-        if segment_index < len(segments) - 1:
-            if silence_frames is None:
-                frame_width = params[0] * params[1]
-                silence_sample = b"\x80" if params[1] == 1 else b"\x00"
-                silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_WORD_PAUSE_SECONDS))
-            frames.append(silence_frames)
-            offset += KARAOKE_WORD_PAUSE_SECONDS
+        audible_segment_count += 1
 
-    if not params or not frames:
-        raise RuntimeError(f"Engine {engine} tidak menghasilkan audio.")
+    if not params or not frames or not timeline:
+        raise RuntimeError(
+            f"Engine {engine} tidak menghasilkan audio yang bisa dibacakan. "
+            "Periksa teks, model suara, dan dukungan bahasa voice yang dipilih."
+        )
 
     output = io.BytesIO()
     with wave.open(output, "wb") as wav_file:

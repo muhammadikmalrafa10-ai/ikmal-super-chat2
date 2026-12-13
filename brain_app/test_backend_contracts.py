@@ -6,6 +6,7 @@ import wave
 import stat
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from django.test import RequestFactory, SimpleTestCase
@@ -420,6 +421,86 @@ class VoiceSynthesisTests(SimpleTestCase):
             wav_file.setsampwidth(2)
             wav_file.setframerate(22050)
             wav_file.writeframes(b"\x00\x00" * 2205)
+
+    def test_piper_initializes_wav_header_before_synthesizing_empty_phonemes(self):
+        class EmptyPiperVoice:
+            config = SimpleNamespace(sample_rate=22050)
+
+            def __init__(self):
+                self.set_wav_format_values = []
+
+            def synthesize_wav(self, text, wav_file, set_wav_format=True):
+                self.set_wav_format_values.append(set_wav_format)
+                self.asserted_params = wav_file.getparams()
+                # Simulate punctuation-only input yielding no AudioChunk.
+
+        voice = EmptyPiperVoice()
+        audio = media._sintesis_piper(voice, "...")
+
+        self.assertEqual(voice.set_wav_format_values, [False])
+        self.assertEqual(voice.asserted_params.nchannels, 1)
+        self.assertEqual(voice.asserted_params.sampwidth, 2)
+        self.assertEqual(voice.asserted_params.framerate, 22050)
+        with wave.open(io.BytesIO(audio), "rb") as wav_file:
+            self.assertEqual(wav_file.getnchannels(), 1)
+            self.assertEqual(wav_file.getsampwidth(), 2)
+            self.assertEqual(wav_file.getframerate(), 22050)
+            self.assertEqual(wav_file.getnframes(), 0)
+
+    def test_piper_empty_phoneme_output_supports_older_synthesize_wav_signature(self):
+        class LegacyEmptyPiperVoice:
+            config = SimpleNamespace(sample_rate=16000)
+
+            def synthesize_wav(self, text, wav_file):
+                self.asserted_params = wav_file.getparams()
+                # Legacy Piper has no set_wav_format argument and emits no chunks.
+
+        voice = LegacyEmptyPiperVoice()
+        audio = media._sintesis_piper(voice, "---")
+
+        self.assertEqual(voice.asserted_params.nchannels, 1)
+        with wave.open(io.BytesIO(audio), "rb") as wav_file:
+            self.assertEqual(wav_file.getframerate(), 16000)
+            self.assertEqual(wav_file.getnframes(), 0)
+
+    def test_karaoke_skips_piper_fragments_without_audio_and_continues_following_speech(self):
+        class MixedOutputFakeVoice(self.FakeVoice):
+            def synthesize_wav(self, text, wav_file):
+                self.calls.append(text)
+                if text.strip() == "...":
+                    return
+                wav_file.setnchannels(1)
+                wav_file.setsampwidth(2)
+                wav_file.setframerate(22050)
+                wav_file.writeframes(b"\x00\x00" * 2205)
+
+        voice = MixedOutputFakeVoice()
+        text = ("kata " * 12) + "... kata akhir"
+        clean_text = text.strip()
+        with patch.object(media, "_muat_voice", return_value=voice):
+            audio, timeline = media.karaoke_wav(text, "id", "custom-id")
+
+        self.assertTrue(audio.startswith(b"RIFF"))
+        self.assertEqual(len(voice.calls), 3)
+        self.assertEqual(voice.calls[1], "...")
+        self.assertEqual(len(timeline), 2)
+        for item in timeline:
+            self.assertEqual(
+                clean_text[item["indeks_mulai"]:item["indeks_selesai"]],
+                item["teks"],
+            )
+        self.assertGreater(timeline[1]["mulai"], timeline[0]["selesai"])
+
+    def test_karaoke_reports_clear_error_when_all_piper_fragments_have_no_speech(self):
+        class EmptyFakeVoice:
+            config = SimpleNamespace(sample_rate=22050)
+
+            def synthesize_wav(self, text, wav_file):
+                return None
+
+        with patch.object(media, "_muat_voice", return_value=EmptyFakeVoice()):
+            with self.assertRaisesRegex(RuntimeError, "tidak menghasilkan audio yang bisa dibacakan"):
+                media.karaoke_wav("... ---", "id", "custom-id")
 
     def test_karaoke_accepts_voice_id_and_preserves_exact_text_offsets(self):
         voice = self.FakeVoice()
