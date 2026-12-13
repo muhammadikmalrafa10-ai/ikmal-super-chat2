@@ -4,6 +4,11 @@
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 import ipaddress
+import re
+import socket
+import requests
+from bs4 import BeautifulSoup
+from readability import Document
 import json
 import logging
 import uuid
@@ -12,7 +17,7 @@ import signal
 import subprocess
 import threading
 from functools import wraps
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin
 
 from django.shortcuts import render
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
@@ -1648,26 +1653,24 @@ def api_chat_upload(request):
         finally:
             db.close()
 
-        # A direct URL request is a browser page-view operation, not an AI
-        # research/summarization task. Persist the turn normally, then return a
-        # marker that the chat UI renders as the original live web page.
-        direct_page = re.fullmatch(
-            r"\\s*(?:(?:buka|tampilkan|lihat|kunjungi|open|show|visit)\\s+)?"
-            r"(https?://[^\\s<>\\\"]+)\\s*",
-            original_message,
-            flags=re.IGNORECASE,
-        ) if not berkas and not is_retry else None
-        if direct_page:
-            page_url = direct_page.group(1).rstrip(".,;)")
-            hasil = {
-                "jawaban": f"[[SIFO_WEB_PAGE_URL:{page_url}]]",
-                "otak": "SIFO Web Viewer · tanpa AI",
-                "gpu": None,
-                "compression": {},
-                "web_viewer": True,
-            }
-        else:
-            try:
+        try:
+            # A URL-only chat turn uses the browser-style HTML reader, not AI research.
+            direct_page = re.fullmatch(
+                r"\s*(?:(?:buka|tampilkan|lihat|kunjungi|open|show|visit)\s+)?"
+                r"(https?://[^\s<>\"]+)\s*",
+                original_message,
+                flags=re.IGNORECASE,
+            ) if not berkas and not is_retry else None
+            if direct_page:
+                page_url = direct_page.group(1).rstrip(".,;)")
+                hasil = {
+                    "jawaban": f"[[SIFO_WEB_PAGE_URL:{page_url}]]",
+                    "otak": "SIFO HTML Reader · tanpa AI",
+                    "gpu": None,
+                    "compression": {},
+                    "web_viewer": True,
+                }
+            else:
                 with ollama_request_scope(owner_id, request_id):
                     hasil = proses_chat_ai(
                         pesan, riwayat, summary_context, summary_through,
@@ -2068,3 +2071,82 @@ def api_code_patch_apply(request):
     except Exception as exc:
         logger.exception("Code Studio patch apply failed")
         return _bad(f"Patch application failed ({exc.__class__.__name__}).", status=500)
+
+
+@require_GET
+@_authenticated_api_required
+def api_web_reader(request):
+    """Fetch a public web page and return Reader-View HTML for native browser rendering."""
+    raw_url = (request.GET.get("url") or "").strip()
+    try:
+        parsed = urlsplit(raw_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+            return _bad("URL halaman harus berupa alamat HTTP/HTTPS publik.", status=400)
+        host = parsed.hostname.rstrip(".").lower()
+        if host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal")):
+            return _bad("Alamat lokal tidak dapat dibaca melalui Web Reader.", status=400)
+        try:
+            addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+            if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
+                return _bad("Web Reader hanya dapat membuka alamat IP publik.", status=400)
+        except (OSError, ValueError):
+            return _bad("Nama host tidak dapat ditemukan.", status=400)
+        response = requests.get(
+            raw_url,
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0", "Accept": "text/html,application/xhtml+xml"},
+            timeout=(8, 25), allow_redirects=True, stream=True,
+        )
+        try:
+            response.raise_for_status()
+            final = urlsplit(response.url)
+            if final.scheme not in {"http", "https"} or not final.hostname:
+                return _bad("Pengalihan URL tidak valid.", status=400)
+            chunks = []
+            total = 0
+            for chunk in response.iter_content(64 * 1024):
+                total += len(chunk)
+                if total > 15 * 1024 * 1024:
+                    return _bad("Halaman terlalu besar untuk dibaca langsung (maksimum 15 MB).", status=413)
+                chunks.append(chunk)
+            source_html = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
+            final_url = response.url
+        finally:
+            response.close()
+        document = Document(source_html, url=final_url)
+        article_html = document.summary(html_partial=True)
+        soup = BeautifulSoup(article_html, "html.parser")
+        for node in soup.find_all(["script", "iframe", "object", "embed", "form", "input", "button"]):
+            node.decompose()
+        for node in soup.find_all(True):
+            for attr in list(node.attrs):
+                if attr.lower().startswith("on") or attr.lower() in {"srcdoc", "formaction"}:
+                    del node.attrs[attr]
+            for attr in ("src", "href", "poster"):
+                value = node.get(attr)
+                if value:
+                    absolute = urljoin(final_url, value)
+                    if urlsplit(absolute).scheme in {"http", "https", "mailto"}:
+                        node[attr] = absolute
+                    else:
+                        del node.attrs[attr]
+            if node.name == "img":
+                if not node.get("src"):
+                    lazy_src = node.get("data-src") or node.get("data-original")
+                    if lazy_src and urlsplit(urljoin(final_url, lazy_src)).scheme in {"http", "https"}:
+                        node["src"] = urljoin(final_url, lazy_src)
+                node["loading"] = "lazy"
+        title = document.title() or (soup.title.get_text(" ", strip=True) if soup.title else "Halaman web")
+        base = final_url.replace("&", "&amp;").replace('"', "&quot;")
+        reader_html = (
+            '<!doctype html><html><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<base href="{base}"><title>{title}</title>'
+            '<style>body{font:17px/1.7 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 22px;color:#202124}img,video{max-width:100%;height:auto}table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}td,th{border:1px solid #aaa;padding:7px}pre{overflow:auto}blockquote{border-left:3px solid #aaa;padding-left:16px}a{overflow-wrap:anywhere}</style>'
+            '</head><body>' + str(soup) + '</body></html>'
+        )
+        return JsonResponse({"url": final_url, "title": title, "html": reader_html, "reader": "Firefox Readability-compatible"})
+    except requests.RequestException as exc:
+        return _bad(f"Halaman web gagal diambil: {exc.__class__.__name__}", status=502)
+    except Exception as exc:
+        logger.exception("Web Reader failed for %s", raw_url)
+        return _bad(f"HTML halaman tidak dapat dibaca: {exc.__class__.__name__}", status=502)
