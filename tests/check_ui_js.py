@@ -100,7 +100,7 @@ chat_network_recovery_contract = [
     "while(Date.now()-started<CHAT_RECOVERY_MAX_MS)",
     "detail.generation_status==='processing'",
     "detail.generation_status==='retryable'",
-    "detail.last_request_id!==requestId",
+    "latestRequestId&&latestRequestId!==requestId",
     "await reconcileInterruptedChat(requestConversationId,requestId,pending,isEnglishUi)",
     "api('/api/chat/history/'+encodeURIComponent(targetConversationId)+'/')",
     "await new Promise(resolve=>setTimeout(resolve,delay))",
