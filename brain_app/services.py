@@ -2470,6 +2470,103 @@ def _biography_model_candidates(provider, model):
 
 
 
+def _format_biography_source_body(text, subject, language="id"):
+    """Format a retrieved wiki transcript for reading without rewriting its claims."""
+    raw_lines = str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    body_lines = []
+    image_markdown = []
+    in_image_block = False
+    for line in raw_lines:
+        stripped = line.strip()
+        if re.match(r"^SOURCE IMAGES\b", stripped, re.IGNORECASE):
+            in_image_block = True
+            continue
+        if in_image_block:
+            image_match = re.match(r"^[•*+-]\s*(.*?)\s*\|\s*(https://\S+)\s*$", stripped)
+            if image_match:
+                label, raw_url = image_match.groups()
+                image_url = _clean_biography_source_url(raw_url)
+                parsed_image = urlparse(image_url)
+                if parsed_image.scheme == "https" and parsed_image.hostname:
+                    alt = re.sub(r"\s+", " ", label).strip() or str(subject or "Source image")
+                    image_markdown.append(f"![{alt}]({image_url})")
+                continue
+            if not stripped:
+                continue
+            in_image_block = False
+        body_lines.append(line)
+
+    value = "\n".join(body_lines).strip()
+    if not value:
+        value = (
+            "No readable page text was returned."
+            if language == "en" else "Tidak ada teks halaman yang berhasil dibaca."
+        )
+
+    # The MediaWiki plaintext extract sometimes places section labels inline.
+    # Split only well-known heading labels when they introduce a new capitalized
+    # section, preserving the source wording and order.
+    headings = (
+        "Early life and education", "Early life", "Education", "Career",
+        "Military intervention", "Timeline", "Reaction", "Controversies",
+        "Personal life", "Political career", "References", "Notes",
+        "External links", "See also", "Kehidupan awal dan pendidikan",
+        "Kehidupan awal", "Pendidikan", "Karier kepolisian", "Karier",
+        "Kontroversi", "Kehidupan pribadi", "Intervensi militer",
+        "Linimasa", "Reaksi", "Referensi", "Catatan", "Pranala luar",
+        "Lihat pula",
+    )
+    for heading in sorted(headings, key=len, reverse=True):
+        pattern = re.compile(
+            r"(?<![\w])(" + re.escape(heading) + r")(?=\s+[A-ZÀ-ÖØ-Þ0-9“])"
+        )
+        value = pattern.sub(lambda match: "\n\n## " + match.group(1) + "\n\n", value)
+
+    formatted_lines = []
+    in_references = False
+    for line in value.splitlines():
+        stripped = re.sub(r"\s+", " ", line).strip()
+        if not stripped:
+            if formatted_lines and formatted_lines[-1] != "":
+                formatted_lines.append("")
+            continue
+        heading = next(
+            (item for item in headings if stripped.casefold() == item.casefold()),
+            None,
+        )
+        if heading:
+            formatted_lines.extend(["", f"## {heading}", ""])
+            in_references = heading.casefold() in {"references", "referensi"}
+            continue
+        if stripped.startswith("## "):
+            formatted_lines.extend(["", stripped, ""])
+            in_references = stripped[3:].strip().casefold() in {"references", "referensi"}
+            continue
+        if in_references and "↑" in stripped:
+            references = [
+                item.strip(" ;")
+                for item in re.split(r"(?=↑\s*)", stripped)
+                if item.strip(" ;")
+            ]
+            if len(references) > 1:
+                formatted_lines.extend(f"{index}. {item.lstrip('↑ ').strip()}" for index, item in enumerate(references, 1))
+                continue
+        # Split exceptionally long flattened paragraphs into readable blocks.
+        # This inserts paragraph boundaries only; it does not summarize or omit text.
+        sentences = re.split(r"(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9“])", stripped)
+        if len(sentences) >= 5 and len(stripped) > 700:
+            for offset in range(0, len(sentences), 3):
+                formatted_lines.append(" ".join(sentences[offset:offset + 3]))
+                formatted_lines.append("")
+        else:
+            formatted_lines.append(stripped)
+
+    formatted = "\n".join(formatted_lines).strip()
+    if image_markdown:
+        formatted = "\n\n".join(image_markdown) + "\n\n" + formatted
+    return formatted
+
+
 def _biography_complete_source_fallback(evidence, query, language="id"):
     """Show complete retrieved source text instead of exposing internal model errors."""
     subject = _public_biography_subject(query) or str(query or "").strip()
@@ -2497,10 +2594,11 @@ def _biography_complete_source_fallback(evidence, query, language="id"):
     lines.extend(["", "## Complete retrieved pages" if english else "## Halaman sumber lengkap", ""])
     for index, page in enumerate(pages, start=1):
         url = page["url"].replace("(", "%28").replace(")", "%29")
+        source_type = page.get("source_class") or "External reference"
         lines.extend([
             f"### {index}. [{page['title']}]({url})", "",
-            f"*{page.get('source_class') or 'External reference'}*", "",
-            page["text"] or ("No readable page text was returned." if english else "Tidak ada teks halaman yang berhasil dibaca."),
+            f"*{source_type} · " + ("Original source page" if english else "Halaman sumber asli") + "*", "",
+            _format_biography_source_body(page["text"], subject, language),
             "",
         ])
     return "\n".join(lines).strip()
