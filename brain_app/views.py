@@ -2082,25 +2082,33 @@ def api_web_reader(request):
         parsed = urlsplit(raw_url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
             return _bad("URL halaman harus berupa alamat HTTP/HTTPS publik.", status=400)
-        host = parsed.hostname.rstrip(".").lower()
-        if host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal")):
-            return _bad("Alamat lokal tidak dapat dibaca melalui Web Reader.", status=400)
-        try:
-            addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
-            if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
-                return _bad("Web Reader hanya dapat membuka alamat IP publik.", status=400)
-        except (OSError, ValueError):
-            return _bad("Nama host tidak dapat ditemukan.", status=400)
-        response = requests.get(
-            raw_url,
-            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0", "Accept": "text/html,application/xhtml+xml"},
-            timeout=(8, 25), allow_redirects=True, stream=True,
-        )
+        headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0", "Accept": "text/html,application/xhtml+xml"}
+        final_url = raw_url
+        response = None
+        for _redirect in range(6):
+            parsed_hop = urlsplit(final_url)
+            host = (parsed_hop.hostname or "").rstrip(".").lower()
+            if parsed_hop.scheme not in {"http", "https"} or not host or host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal")):
+                return _bad("Web Reader hanya dapat membuka alamat web publik.", status=400)
+            try:
+                addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed_hop.port or (443 if parsed_hop.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+                if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
+                    return _bad("Web Reader hanya dapat membuka alamat IP publik.", status=400)
+            except (OSError, ValueError):
+                return _bad("Nama host tidak dapat ditemukan.", status=400)
+            response = requests.get(final_url, headers=headers, timeout=(8, 25), allow_redirects=False, stream=True)
+            if response.status_code in {301, 302, 303, 307, 308}:
+                location = response.headers.get("Location")
+                response.close()
+                if not location:
+                    return _bad("Pengalihan halaman tidak memiliki tujuan.", status=502)
+                final_url = urljoin(final_url, location)
+                continue
+            break
+        else:
+            return _bad("Terlalu banyak pengalihan halaman web.", status=502)
         try:
             response.raise_for_status()
-            final = urlsplit(response.url)
-            if final.scheme not in {"http", "https"} or not final.hostname:
-                return _bad("Pengalihan URL tidak valid.", status=400)
             chunks = []
             total = 0
             for chunk in response.iter_content(64 * 1024):
@@ -2109,7 +2117,6 @@ def api_web_reader(request):
                     return _bad("Halaman terlalu besar untuk dibaca langsung (maksimum 15 MB).", status=413)
                 chunks.append(chunk)
             source_html = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
-            final_url = response.url
         finally:
             response.close()
         document = Document(source_html, url=final_url)
@@ -2136,11 +2143,13 @@ def api_web_reader(request):
                         node["src"] = urljoin(final_url, lazy_src)
                 node["loading"] = "lazy"
         title = document.title() or (soup.title.get_text(" ", strip=True) if soup.title else "Halaman web")
+        import html as html_lib
+        safe_title = html_lib.escape(title)
         base = final_url.replace("&", "&amp;").replace('"', "&quot;")
         reader_html = (
             '<!doctype html><html><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<base href="{base}"><title>{title}</title>'
+            f'<base href="{base}"><title>{safe_title}</title>'
             '<style>body{font:17px/1.7 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 22px;color:#202124}img,video{max-width:100%;height:auto}table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}td,th{border:1px solid #aaa;padding:7px}pre{overflow:auto}blockquote{border-left:3px solid #aaa;padding-left:16px}a{overflow-wrap:anywhere}</style>'
             '</head><body>' + str(soup) + '</body></html>'
         )
