@@ -1852,7 +1852,7 @@ def _markdown_table_cells(line):
         value = value[:-1]
     return [
         re.sub(r"\\\|", "|", cell).strip()
-        for cell in re.split(r"(?<!\\)\|", value)
+        for cell in re.split(r"(?<!\)\|", value)
     ]
 
 
@@ -3037,14 +3037,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     }
                     detail = exact.get(detail, detail)
                     detail = re.sub(
-                        r"Meminta respons model AI \\(putaran (\\d+)/(\\d+)\\)\\.",
-                        r"Requesting an AI model response (round \\1 of \\2).",
+                        r"Meminta respons model AI \(putaran (\d+)/(\d+)\)\.",
+                        r"Requesting an AI model response (round \1 of \2).",
                         detail,
                     )
-                    detail = re.sub(r"Menjalankan tool: (.+)\\.", r"Running tool: \\1.", detail)
+                    detail = re.sub(r"Menjalankan tool: (.+)\.", r"Running tool: \1.", detail)
                     detail = re.sub(
-                        r"Model meminta (\\d+) tool; menjalankan tool yang diperlukan\\.",
-                        r"The model requested \\1 tool(s); running them.",
+                        r"Model meminta (\d+) tool; menjalankan tool yang diperlukan\.",
+                        r"The model requested \1 tool(s); running them.",
                         detail,
                     )
                 progress_callback(stage, detail)
