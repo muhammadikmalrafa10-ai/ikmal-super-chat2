@@ -131,12 +131,26 @@ def _set_chat_progress(owner_id, conversation_id, request_id, stage, detail=""):
                 stats = {}
         except (TypeError, ValueError, json.JSONDecodeError):
             stats = {}
+        now = datetime.now(timezone.utc).isoformat()
+        previous_progress = stats.get("sifo_progress") or {}
+        if stats.get("sifo_request_id") != request_id or not isinstance(previous_progress, dict):
+            previous_progress = {}
+        clean_stage = str(stage or "processing")[:48]
+        clean_detail = str(detail or "")[:240]
+        events = list(previous_progress.get("events") or [])
+        event = {"stage": clean_stage, "detail": clean_detail, "at": now}
+        if not events or events[-1].get("stage") != clean_stage or events[-1].get("detail") != clean_detail:
+            events.append(event)
+        events = events[-8:]
+        started_at = previous_progress.get("started_at") or now
         stats["sifo_request_id"] = request_id
         stats["sifo_generation_status"] = "processing"
         stats["sifo_progress"] = {
-            "stage": str(stage or "processing")[:48],
-            "detail": str(detail or "")[:240],
-            "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+            "stage": clean_stage,
+            "detail": clean_detail,
+            "started_at": started_at,
+            "updated_at": now,
+            "events": events,
         }
         db.execute(
             """INSERT INTO chat_context_state(conversation_id, summary, through_message_id, last_stats_json)
