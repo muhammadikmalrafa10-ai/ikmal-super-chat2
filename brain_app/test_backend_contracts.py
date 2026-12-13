@@ -496,6 +496,12 @@ class TTSConnectionRecoveryContractTests(SimpleTestCase):
         self.assertIn("completed audio for the same text and voice will be reused.", source)
         self.assertIn("readApiJson(response)", source)
 
+    def test_non_tts_network_errors_keep_existing_chat_recovery_message(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("This chat keeps its conversation ID; use Retry after reconnecting to check or resume it.", source)
+        self.assertIn("The saved conversation can be checked and resumed with Retry.", source)
+
 
 class VoiceSynthesisTests(SimpleTestCase):
     def test_public_synthesis_functions_keep_voice_id_parameter(self):
