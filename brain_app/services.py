@@ -2710,7 +2710,14 @@ def _run_explicit_biography_research(
     try:
         for index, batch in enumerate(batches, start=1):
             if progress_callback:
-                progress_callback("research_analysis", f"Menganalisis kelompok bukti {index}/{len(batches)} dari halaman sumber.")
+                progress_callback(
+                    "research_analysis",
+                    (
+                        f"Analyzing evidence batch {index} of {len(batches)} from the source pages."
+                        if language == "en"
+                        else f"Menganalisis kelompok bukti {index}/{len(batches)} dari halaman sumber."
+                    ),
+                )
             if language == "en":
                 system_prompt = (
                     "You are a meticulous research analyst. Read every supplied page segment. "
@@ -2748,7 +2755,12 @@ def _run_explicit_biography_research(
             candidates[:] = [chosen] + [item for item in candidates if item != chosen]
 
         if progress_callback:
-            progress_callback("research_synthesis", "Menggabungkan hasil analisis sumber menjadi dossier bukti.")
+            progress_callback(
+                "research_synthesis",
+                "Combining source analyses into an evidence dossier."
+                if language == "en"
+                else "Menggabungkan hasil analisis sumber menjadi dossier bukti.",
+            )
         dossier = _reduce_biography_analyses(analyses, candidates)
         catalogue = "\n".join(
             f"- {item.get('title') or 'Untitled'} | {item.get('source_class') or 'External'} | "
@@ -2792,7 +2804,12 @@ def _run_explicit_biography_research(
         ]
         source_urls = [str(item.get("url") or "") for item in sources]
         if progress_callback:
-            progress_callback("research_synthesis", "Menyusun artikel akhir dengan sitasi dari sumber yang dikumpulkan.")
+            progress_callback(
+                "research_synthesis",
+                "Drafting the final article with citations from the collected sources."
+                if language == "en"
+                else "Menyusun artikel akhir dengan sitasi dari sumber yang dikumpulkan.",
+            )
         final_result = _call_biography_research_model(
             final_messages,
             candidates,
@@ -2812,7 +2829,12 @@ def _run_explicit_biography_research(
 
         storage = None
         if progress_callback:
-            progress_callback("research_archive", "Menyimpan artikel dan katalog sumber ke SQLite-Git.")
+            progress_callback(
+                "research_archive",
+                "Saving the article and source catalogue to SQLite-Git."
+                if language == "en"
+                else "Menyimpan artikel dan katalog sumber ke SQLite-Git.",
+            )
         if isinstance(evidence, BiographyResearchEvidence):
             try:
                 from . import git_orchestration
@@ -2996,15 +3018,42 @@ def _retry_empty_chat_completion(
 
 
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None, progress_callback=None):
+    response_language = _resolve_chat_response_language(response_language, pertanyaan)
+
     def report(stage, detail=""):
         if progress_callback:
             try:
+                if response_language == "en":
+                    exact = {
+                        "Mengenali jenis pertanyaan dan menentukan alur AI.": "Identifying the request type and selecting the AI workflow.",
+                        "Memeriksa jawaban relevan dari riwayat lokal dan pengetahuan bersama.": "Checking relevant answers in local history and shared knowledge.",
+                        "Menyusun instruksi, konteks percakapan, dan skill yang relevan.": "Preparing instructions, conversation context, and relevant skills.",
+                        "Provider utama gagal; mencoba pemulihan melalui model Ollama lokal.": "The primary provider failed; attempting recovery with a local Ollama model.",
+                        "Memeriksa struktur artikel, kelengkapan fakta, dan tautan sumber.": "Reviewing the article structure, factual coverage, and source links.",
+                        "Jawaban selesai disusun; menyiapkan metadata dan penyimpanan.": "The answer is ready; preparing metadata and saving it.",
+                    }
+                    detail = exact.get(detail, detail)
+                    detail = re.sub(
+                        r"Meminta respons model AI \\(putaran (\\d+)/(\\d+)\\)\\.",
+                        r"Requesting an AI model response (round \\1 of \\2).",
+                        detail,
+                    )
+                    detail = re.sub(r"Menjalankan tool: (.+)\\.", r"Running tool: \\1.", detail)
+                    detail = re.sub(
+                        r"Model meminta (\\d+) tool; menjalankan tool yang diperlukan\\.",
+                        r"The model requested \\1 tool(s); running them.",
+                        detail,
+                    )
                 progress_callback(stage, detail)
             except Exception:
                 logger.exception("Chat progress callback failed at %s", stage)
 
-    report("routing", "Mengenali jenis pertanyaan dan menentukan alur AI.")
-    response_language = _resolve_chat_response_language(response_language, pertanyaan)
+    report(
+        "routing",
+        "Identifying the request type and selecting the AI workflow."
+        if response_language == "en"
+        else "Mengenali jenis pertanyaan dan menentukan alur AI.",
+    )
     biography_requested = bool(_public_biography_subject(pertanyaan))
     normalized_biography_query = re.sub(
         r"\s+", " ", str(pertanyaan or "")
