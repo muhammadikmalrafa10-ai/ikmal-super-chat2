@@ -3026,6 +3026,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 if response_language == "en":
                     exact = {
                         "Mengenali jenis pertanyaan dan menentukan alur AI.": "Identifying the request type and selecting the AI workflow.",
+                        "Permintaan meminta sumber terbaru; memulai pencarian Wikipedia, Fandom, dan sumber relevan.": "The request requires current sources; searching Wikipedia, Fandom, and other relevant sources.",
+                        "Pengumpulan sumber selesai; menyiapkan analisis dan sintesis.": "Source collection is complete; preparing analysis and synthesis.",
+                        "Jawaban lokal belum cukup; mencari dan memeriksa sumber biografi.": "The available local answer is insufficient; searching and reviewing biographical sources.",
                         "Memeriksa jawaban relevan dari riwayat lokal dan pengetahuan bersama.": "Checking relevant answers in local history and shared knowledge.",
                         "Menyusun instruksi, konteks percakapan, dan skill yang relevan.": "Preparing instructions, conversation context, and relevant skills.",
                         "Provider utama gagal; mencoba pemulihan melalui model Ollama lokal.": "The primary provider failed; attempting recovery with a local Ollama model.",
