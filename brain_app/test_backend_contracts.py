@@ -12,6 +12,16 @@ from django.test import SimpleTestCase
 from brain_app import providers, debat, media, services, views
 
 
+
+
+class AssistantResponseRenderingContractTests(SimpleTestCase):
+    def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("function splitReadableParagraph(value)", source)
+        self.assertIn("if(text.length<=680||sentences.length<5)return [text]", source)
+        self.assertIn("splitReadableParagraph(para.join(' ')).forEach(chunk=>", source)
+
 class ProviderConfigurationTests(SimpleTestCase):
     def test_rejects_unknown_provider(self):
         with self.assertRaises(ValueError):
