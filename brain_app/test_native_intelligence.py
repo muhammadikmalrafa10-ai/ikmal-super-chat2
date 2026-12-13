@@ -1,4 +1,5 @@
-from unittest.mock import patch
+from concurrent.futures import Future
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
@@ -196,3 +197,62 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
         self.assertIn("https://example.test/docs", result)
         self.assertIn("Detailed API documentation.", result)
         self.assertLessEqual(len(result), 10_000)
+
+
+class ChatResponseLatencyRegressionTests(SimpleTestCase):
+    def test_plain_chat_skips_the_second_self_learning_model_call(self):
+        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \\
+             patch.object(services, "_retrieve_saved_chat_history", return_value=[]), \\
+             patch("brain_app.chat_memory.build_context", return_value=""), \\
+             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \\
+             patch.object(services.agent_skills, "plan_opencode_skill_workflow", return_value={"selected": []}), \\
+             patch("brain_app.git_orchestration.context_prompt", return_value=""), \\
+             patch.object(services, "compress_chat_messages", return_value=([], "", {"summary": "", "through_message_id": 0}, {})), \\
+             patch.object(services, "chat_llm", return_value={"content": "A quick answer.", "tool_calls": []}), \\
+             patch.object(services, "force_ollama_vulkan", return_value=False), \\
+             patch.object(services, "belajar_dari_interaksi") as learn, \\
+             patch.object(services, "_schedule_chat_learning") as queue:
+            result = services.proses_chat_ai("Hello")
+
+        self.assertEqual(result["jawaban"], "A quick answer.")
+        learn.assert_not_called()
+        queue.assert_not_called()
+        self.assertIn("lebih cepat", result["belajar"]["alasan"])
+
+    def test_evidence_learning_is_queued_and_does_not_wait_for_completion(self):
+        future = Future()
+        slots = Mock()
+        slots.acquire.return_value = True
+        executor = Mock()
+        executor.submit.return_value = future
+
+        with patch.object(services, "_CHAT_LEARNING_SLOTS", slots), \\
+             patch.object(services, "_CHAT_LEARNING_EXECUTOR", executor):
+            queued = services._schedule_chat_learning(
+                "Find official release notes",
+                "The release was published.",
+                "Tool evidence: https://example.org/release-notes",
+            )
+
+        self.assertTrue(queued)
+        executor.submit.assert_called_once_with(
+            services.belajar_dari_interaksi,
+            "Find official release notes",
+            "The release was published.",
+            "Tool evidence: https://example.org/release-notes",
+        )
+        slots.release.assert_not_called()
+        future.set_result({"ok": True, "judul": "Release notes"})
+        slots.release.assert_called_once_with()
+
+    def test_evidence_learning_drops_work_when_the_small_queue_is_full(self):
+        slots = Mock()
+        slots.acquire.return_value = False
+        executor = Mock()
+
+        with patch.object(services, "_CHAT_LEARNING_SLOTS", slots), \\
+             patch.object(services, "_CHAT_LEARNING_EXECUTOR", executor):
+            queued = services._schedule_chat_learning("Q", "A", "Tool evidence")
+
+        self.assertFalse(queued)
+        executor.submit.assert_not_called()
