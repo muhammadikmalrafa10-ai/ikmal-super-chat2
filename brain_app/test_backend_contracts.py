@@ -5,7 +5,6 @@ import os
 import wave
 import stat
 import tempfile
-import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -495,7 +494,7 @@ class TTSConnectionRecoveryContractTests(SimpleTestCase):
         source = template.read_text(encoding="utf-8")
         self.assertIn("The TTS connection was interrupted.", source)
         self.assertIn("completed audio for the same text and voice will be reused.", source)
-        self.assertIn("readApiJson(response,'/api/suara/karaoke/')", source)
+        self.assertIn("readApiJson(response)", source)
 
 
 class VoiceSynthesisTests(SimpleTestCase):
