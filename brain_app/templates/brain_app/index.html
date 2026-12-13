@@ -1145,7 +1145,7 @@ const api=async(url,opts={})=>{
  }
  if(!r.ok){
   let d={};
-  try{d=await readApiJson(r,url)}
+  try{d=await readApiJson(r)}
   catch(cause){
    if(cause.code==='SIFO_NETWORK_ERROR'){
     cause.status=r.status;cause.data={};throw cause;
@@ -1156,10 +1156,10 @@ const api=async(url,opts={})=>{
  }
  return r;
 };
-const readApiJson=async(response,requestUrl='')=>{
+const readApiJson=async response=>{
  try{return await response.json()}
  catch(cause){
-  const isKaraokeRequest=String(requestUrl).includes('/api/suara/karaoke/');
+  const isKaraokeRequest=String(response?.url||'').includes('/api/suara/karaoke/');
   const error=new Error(isKaraokeRequest
    ?(uiLanguage()==='en'
      ?'The TTS connection closed before the audio response was complete. Reconnect and press Listen again; SIFO will reuse the completed synthesis when available.'
@@ -3828,7 +3828,7 @@ async function playKaraoke(text,content){
     if(karaokeSynthesisController===controller)karaokeSynthesisController=null;
     $('karaoke-display').removeAttribute('aria-busy');
    }
-   const d=await readApiJson(response,'/api/suara/karaoke/');
+   const d=await readApiJson(response);
    if(requestId!==audioRequestId)return;
    if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
    const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
