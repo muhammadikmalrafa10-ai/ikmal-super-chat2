@@ -2395,8 +2395,15 @@ def _parse_biography_evidence_pages(evidence):
         url = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
         if not url:
             continue
+        block_lines = block.splitlines()
+        source_line = next(
+            (index for index, line in enumerate(block_lines) if line.startswith("SOURCE:")),
+            None,
+        )
+        if source_line is None:
+            continue
         body = [
-            line for line in block.splitlines()
+            line for line in block_lines[source_line + 1:]
             if not line.startswith(("SOURCE:", "URL:", "SOURCE CLASS:", "DOWNLOAD STATUS:", "REQUESTED URL:"))
         ]
         canonical = _clean_biography_source_url(url.group(1))
@@ -2715,6 +2722,68 @@ def _run_explicit_biography_research(
             "compression": {},
             "_compression_state": compression_state,
         }
+
+    # Source-evidence requests are a retrieval/display workflow, not an AI
+    # synthesis task. Return the downloaded pages immediately; do not make
+    # sequential model calls, retries, dossier merges, or final-article calls.
+    answer = _biography_complete_source_fallback(evidence, query, language)
+    storage = None
+    if progress_callback:
+        progress_callback(
+            "research_archive",
+            "Saving the retrieved sources to SQLite-Git."
+            if (progress_language or language) == "en"
+            else "Menyimpan sumber yang berhasil diambil ke SQLite-Git.",
+        )
+    if isinstance(evidence, BiographyResearchEvidence):
+        try:
+            from . import git_orchestration
+            storage = git_orchestration.record_web_research(
+                title=subject, body=answer, archive_bytes=None, sources=sources
+            )
+            answer = storage.get("article") or answer
+        except Exception:
+            logger.exception("Retrieved source evidence could not be indexed in SQLite-Git")
+
+    archive_meta = None
+    if storage:
+        archive_meta = {
+            "stored_in": storage.get("stored_in"),
+            "research_id": storage.get("research_id"),
+            "archive_format": storage.get("archive_format"),
+            "archive_path": storage.get("archive_path"),
+            "article_path": storage.get("article_path"),
+            "source_count": storage.get("source_count"),
+            "downloaded_count": storage.get("downloaded_count"),
+            "archive_sha256": storage.get("archive_sha256"),
+        }
+    elif archive_error:
+        archive_meta = {"archive_format": "", "archive_error": archive_error}
+
+    return {
+        "jawaban": answer,
+        "otak": "Direct source display (no AI analysis)",
+        "jejak": [
+            f"{len(sources)} web sources retrieved.",
+            f"{sum(1 for item in sources if item.get('downloaded'))} full pages displayed directly.",
+            "AI evidence analysis and synthesis intentionally skipped.",
+        ],
+        "skills_used": [],
+        "belajar": {
+            "ok": bool(storage),
+            "alasan": (
+                "Katalog sumber tersimpan di SQLite-Git orchestration."
+                if storage else "Sumber ditampilkan langsung; penyimpanan SQLite-Git tidak terkonfirmasi."
+            ),
+        },
+        "gpu": None,
+        "research_sources": len(sources),
+        "research_batches": len(batches),
+        "research_archive": archive_meta,
+        "compression": {},
+        "_compression_state": compression_state,
+        "source_display_only": True,
+    }
 
     candidates = _biography_model_candidates(provider, model)
     analyses = []
