@@ -227,6 +227,14 @@ body.history-hidden #chat-history{display:none!important}
 #stop-btn{border-color:color-mix(in srgb,var(--danger) 45%,var(--line));background:color-mix(in srgb,var(--danger) 13%,var(--surface));color:var(--danger);white-space:nowrap}
 #stop-btn[hidden]{display:none!important}
 .status{min-height:18px;padding:5px 4px;color:var(--muted);font-size:11px}
+.ai-progress{display:grid;gap:6px;width:100%;margin:1px 0 3px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 5%,var(--surface));color:var(--muted);font-size:11px;line-height:1.5}
+.ai-progress[hidden]{display:none!important}
+.ai-progress-head{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:750}
+.ai-progress-dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent);animation:sifo-progress-pulse 1.4s ease-in-out infinite}
+.ai-progress-detail{padding-left:16px;overflow-wrap:anywhere}
+.ai-progress-stage{padding-left:16px;color:var(--accent);font-size:10px;font-weight:700}
+@keyframes sifo-progress-pulse{50%{opacity:.35;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.ai-progress-dot{animation:none}}
 .model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:11px}
 .model-card{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
 .model-card small{display:block;margin:5px 0 12px;color:var(--muted)}.progress{height:7px;margin:10px 0;overflow:hidden;border-radius:20px;background:var(--surface-3)}.progress span{display:block;width:0;height:100%;background:var(--accent)}
@@ -1583,7 +1591,18 @@ function addMessage(text,role,fileName){
  utilityActions.append(copy,retry);
  actions.append(ttsActions,utilityActions);
  bubble.append(actions);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
- row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c};
+ let progress=null;
+ if(role==='ai'&&/SIFO is thinking|SIFO sedang berpikir/i.test(String(text??''))){
+  progress=document.createElement('div');progress.className='ai-progress';progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');
+  const head=document.createElement('div');head.className='ai-progress-head';
+  const dot=document.createElement('span');dot.className='ai-progress-dot';
+  const label=document.createElement('span');label.className='ai-progress-label';label.textContent=uiLanguage()==='en'?'Working on your request':'Sedang mengerjakan permintaan';
+  head.append(dot,label);
+  const stage=document.createElement('div');stage.className='ai-progress-stage';
+  const detail=document.createElement('div');detail.className='ai-progress-detail';
+  progress.append(head,stage,detail);
+ }
+ row.append(bubble);if(progress)row.append(progress);row.append(meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c,progress};
 }
 function extractSpeechText(content){
  if(!content)return '';
@@ -1790,6 +1809,33 @@ async function retryLastAnswer(){
 function resendMessage(message){$('msg-input').value=message;$('msg-input').focus();send()}
 $('paste-btn')?.addEventListener('click',async()=>{try{$('msg-input').value=await navigator.clipboard.readText();$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
 $('sidebar-new-chat').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai. Riwayat lama tetap tersimpan.')};
+function renderAiProgress(root,payload={}){
+ if(!root)return;
+ const stage=String(payload.stage||'processing'),detail=String(payload.detail||'');
+ const english=uiLanguage()==='en';
+ const labels={
+  routing:english?'Choosing the processing path':'Menentukan alur pemrosesan',
+  memory_lookup:english?'Checking local and shared knowledge':'Memeriksa pengetahuan lokal dan bersama',
+  biography_research:english?'Researching public sources':'Menelusuri sumber publik',
+  research_complete:english?'Sources collected':'Sumber berhasil dikumpulkan',
+  research_analysis:english?'Analyzing source evidence':'Menganalisis bukti dari sumber',
+  research_synthesis:english?'Synthesizing the answer':'Menyusun sintesis jawaban',
+  research_archive:english?'Saving research record':'Menyimpan catatan riset',
+  context_build:english?'Preparing conversation context':'Menyiapkan konteks percakapan',
+  model_request:english?'Waiting for the AI model':'Menunggu respons model AI',
+  tool_execution:english?'Running requested tools':'Menjalankan tools yang diperlukan',
+  model_recovery:english?'Recovering from provider issue':'Memulihkan proses dari kendala provider',
+  quality_review:english?'Reviewing answer quality':'Memeriksa kualitas jawaban',
+  finalizing:english?'Saving the completed answer':'Menyimpan jawaban akhir',
+  complete:english?'Completed':'Selesai',
+  processing:english?'Processing':'Memproses'
+ };
+ const label=root.querySelector('.ai-progress-label'),stageNode=root.querySelector('.ai-progress-stage'),detailNode=root.querySelector('.ai-progress-detail');
+ if(label)label.textContent=labels[stage]||labels.processing;
+ if(stageNode)stageNode.textContent=stage.replaceAll('_',' ').toUpperCase();
+ if(detailNode)detailNode.textContent=detail;
+ root.dataset.stage=stage;
+}
 async function send(options={}){
  const message=(options.message??$('msg-input').value).trim();
  if((!message&&!selectedFile)||activeChatRequestId)return;
@@ -1805,6 +1851,15 @@ async function send(options={}){
  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
  $('subtitle-live-state').textContent=isEnglishUi?'Waiting for AI answer':'Menunggu jawaban AI';$('audio-play').disabled=true;
  const pending=addMessage(isEnglishUi?'SIFO is thinking…':'SIFO sedang berpikir…','ai');
+ renderAiProgress(pending.progress,{stage:'routing',detail:isEnglishUi?'Request received; identifying the right processing path.':'Permintaan diterima; sedang menentukan alur pemrosesan.'});
+ const progressUrl='/api/chat/progress/?conversation_id='+encodeURIComponent(requestConversationId)+'&request_id='+encodeURIComponent(requestId);
+ const progressPollTimer=window.setInterval(async()=>{
+  try{
+   const progressResponse=await api(progressUrl);
+   const progressData=await readApiJson(progressResponse);
+   if(progressData&&progressData.stage)renderAiProgress(pending.progress,progressData);
+  }catch(_error){/* A temporary polling failure must not interrupt chat generation. */}
+ },900);
  $('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();
  status(isEnglishUi?'Contacting Ollama Vulkan…':'Menghubungi Ollama Vulkan…');
  try{
@@ -1834,6 +1889,12 @@ async function send(options={}){
      :(isEnglishUi?'Request failed: ':'Permintaan gagal: ')+e.message);
   }
  }finally{
+  window.clearInterval(progressPollTimer);
+  if(pending.progress){
+   const stopped=String(pending.content.textContent||'').toLowerCase().includes('dihentikan')||String(pending.content.textContent||'').toLowerCase().includes('stopped');
+   renderAiProgress(pending.progress,{stage:stopped?'complete':'complete',detail:isEnglishUi?(stopped?'Generation stopped.':'Answer generation finished.'):(stopped?'Generasi dihentikan.':'Pembuatan jawaban selesai.')});
+   const dot=pending.progress.querySelector('.ai-progress-dot');if(dot)dot.style.animation='none';
+  }
   activeChatRequestId=null;$('send-btn').disabled=false;$('stop-btn').hidden=true;$('stop-btn').disabled=true;$('msg-input').focus();
  }
 }
