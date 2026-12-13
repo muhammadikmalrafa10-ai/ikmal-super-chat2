@@ -2659,7 +2659,7 @@ def _append_all_biography_references(answer, sources, language):
 
 def _run_explicit_biography_research(
     query, evidence, provider, model, response_language,
-    previous_summary="", summary_through_message_id=0,
+    previous_summary="", summary_through_message_id=0, progress_callback=None,
 ):
     """Read all page text in batches, compose one article and persist it."""
     language = _normalize_chat_response_language(response_language)
@@ -2709,6 +2709,8 @@ def _run_explicit_biography_research(
     analyses = []
     try:
         for index, batch in enumerate(batches, start=1):
+            if progress_callback:
+                progress_callback("research_analysis", f"Menganalisis kelompok bukti {index}/{len(batches)} dari halaman sumber.")
             if language == "en":
                 system_prompt = (
                     "You are a meticulous research analyst. Read every supplied page segment. "
@@ -2745,6 +2747,8 @@ def _run_explicit_biography_research(
             chosen = (result["provider"], result["model"])
             candidates[:] = [chosen] + [item for item in candidates if item != chosen]
 
+        if progress_callback:
+            progress_callback("research_synthesis", "Menggabungkan hasil analisis sumber menjadi dossier bukti.")
         dossier = _reduce_biography_analyses(analyses, candidates)
         catalogue = "\n".join(
             f"- {item.get('title') or 'Untitled'} | {item.get('source_class') or 'External'} | "
@@ -2787,6 +2791,8 @@ def _run_explicit_biography_research(
             },
         ]
         source_urls = [str(item.get("url") or "") for item in sources]
+        if progress_callback:
+            progress_callback("research_synthesis", "Menyusun artikel akhir dengan sitasi dari sumber yang dikumpulkan.")
         final_result = _call_biography_research_model(
             final_messages,
             candidates,
@@ -2805,6 +2811,8 @@ def _run_explicit_biography_research(
             answer = f"# {subject}\n\n{answer}"
 
         storage = None
+        if progress_callback:
+            progress_callback("research_archive", "Menyimpan artikel dan katalog sumber ke SQLite-Git.")
         if isinstance(evidence, BiographyResearchEvidence):
             try:
                 from . import git_orchestration
@@ -2987,7 +2995,15 @@ def _retry_empty_chat_completion(
 
 
 
-def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
+def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None, progress_callback=None):
+    def report(stage, detail=""):
+        if progress_callback:
+            try:
+                progress_callback(stage, detail)
+            except Exception:
+                logger.exception("Chat progress callback failed at %s", stage)
+
+    report("routing", "Mengenali jenis pertanyaan dan menentukan alur AI.")
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     biography_requested = bool(_public_biography_subject(pertanyaan))
     normalized_biography_query = re.sub(
@@ -3006,11 +3022,13 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
     if explicit_source_request:
+        report("biography_research", "Permintaan meminta sumber terbaru; memulai pencarian Wikipedia, Fandom, dan sumber relevan.")
         # An explicit request for current sources always bypasses saved-answer reuse.
         # Keep this source-first path independent from generic skills, history prompts,
         # multi-round tool calls, long retries, and article-repair passes.
         try:
             biography_evidence = _research_public_biography(pertanyaan, max_pages=12)
+            report("research_complete", "Pengumpulan sumber selesai; menyiapkan analisis dan sintesis.")
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -3023,10 +3041,12 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             response_language,
             previous_summary=summary_context or "",
             summary_through_message_id=summary_through_message_id or 0,
+            progress_callback=progress_callback,
         )
 
     # Reuse trustworthy saved context for ordinary questions, including biographies.
     # An explicit current-source request above is the only path that bypasses memory.
+    report("memory_lookup", "Memeriksa jawaban relevan dari riwayat lokal dan pengetahuan bersama.")
     try:
         from . import chat_memory
         saved_chat_results = _retrieve_saved_chat_history(
@@ -3044,8 +3064,10 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     # A plain biography with no strong saved answer gets fresh source research,
     # then one compact synthesis. Strong saved answers remain on the memory path.
     if biography_requested and not local_answer_is_sufficient:
+        report("biography_research", "Jawaban lokal belum cukup; mencari dan memeriksa sumber biografi.")
         try:
             biography_evidence = _research_public_biography(pertanyaan, max_pages=12)
+            report("research_complete", "Pengumpulan sumber selesai; menyiapkan analisis dan sintesis.")
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -3058,6 +3080,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             response_language,
             previous_summary=summary_context or "",
             summary_through_message_id=summary_through_message_id or 0,
+            progress_callback=progress_callback,
         )
 
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
@@ -3069,6 +3092,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     except Exception:
         orchestration_context = ""
 
+    report("context_build", "Menyusun instruksi, konteks percakapan, dan skill yang relevan.")
     messages = [
         {
             "role": "system",
@@ -3148,8 +3172,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     if automatic_skill_ids:
         jejak_proses.append("🧩 Alur skill otomatis: " + ", ".join(automatic_skill_ids))
 
-    for _ in range(MAX_TOOL_ROUNDS):
+    for round_index in range(MAX_TOOL_ROUNDS):
         check_ollama_cancelled()
+        report("model_request", f"Meminta respons model AI (putaran {round_index + 1}/{MAX_TOOL_ROUNDS}).")
         response_failure = None
         recovery_messages = messages
         empty_response_failed = False
@@ -3202,6 +3227,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             response_failure = e
 
         if response_failure is not None:
+            report("model_recovery", "Provider utama gagal; mencoba pemulihan melalui model Ollama lokal.")
             # A genuinely installed local Ollama model is the next recovery path.
             # Keep the original research and retry instruction in its context.
             local_result = _try_offline_local_chat(
@@ -3274,12 +3300,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         messages.append(pesan_asisten)
 
         if tool_calls:
+            report("tool_execution", f"Model meminta {len(tool_calls)} tool; menjalankan tool yang diperlukan.")
             for tc in tool_calls:
                 fname = tc.get("name", "")
                 args = tc.get("arguments") or {}
                 if not isinstance(args, dict):
                     args = {}
                 jejak_proses.append(f"🛠️ {fname}: {next(iter(args.values()), '') if args else ''}")
+                report("tool_execution", f"Menjalankan tool: {fname}.")
 
                 skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
                 if fname in skill_tool_names:
@@ -3313,6 +3341,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 f"Provider {label_otak} tidak menghasilkan teks jawaban setelah pemulihan."
             )
         if biography_evidence and _biography_answer_needs_expansion(jawaban):
+            report("quality_review", "Memeriksa struktur artikel, kelengkapan fakta, dan tautan sumber.")
             # One bounded quality-repair pass: preserve the original answer and
             # source evidence, but require a genuinely developed article. No
             # extra web/tool loop is triggered, keeping token use predictable.
@@ -3371,6 +3400,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     f"untuk model chat ({percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
                     "Periksa OLLAMA_VULKAN=1, runner Vulkan, dan log layanan Ollama."
                 )
+        report("finalizing", "Jawaban selesai disusun; menyiapkan metadata dan penyimpanan.")
         if offline_mode_used:
             hasil_belajar = {
                 "ok": False,
