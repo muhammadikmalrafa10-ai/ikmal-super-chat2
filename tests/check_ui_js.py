@@ -87,7 +87,7 @@ chat_network_recovery_contract = [
     "error.code='SIFO_NETWORK_ERROR'",
     "const readApiJson=async response=>",
     "const createChatConversationId=()=>",
-    "data.append('conversation_id',conversationId)",
+    "data.append('conversation_id',requestConversationId)",
     "retry_of_request_id",
     "detail.generation_status==='processing'",
     "detail.generation_status==='complete'",
