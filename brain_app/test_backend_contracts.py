@@ -412,6 +412,8 @@ class VoiceSynthesisTests(SimpleTestCase):
         self.assertIn("voice_id", inspect.signature(media.tts_ke_wav).parameters)
 
     class FakeVoice:
+        config = SimpleNamespace(sample_rate=22050)
+
         def __init__(self):
             self.calls = []
 

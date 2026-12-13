@@ -715,6 +715,7 @@ def _sintesis_piper(voice, teks):
         wav_file.setnchannels(1)
         wav_file.setsampwidth(2)
         wav_file.setframerate(int(sample_rate))
+        wav_file.setcomptype("NONE", "not compressed")
         if supports_set_wav_format:
             synthesize_wav(teks, wav_file, set_wav_format=False)
         else:
