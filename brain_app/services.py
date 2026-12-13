@@ -1852,7 +1852,7 @@ def _markdown_table_cells(line):
         value = value[:-1]
     return [
         re.sub(r"\\\|", "|", cell).strip()
-        for cell in re.split(r"(?<!\)\|", value)
+        for cell in re.split(r"(?<!\\)\|", value)
     ]
 
 
@@ -3195,14 +3195,6 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     # Reuse trustworthy saved context for ordinary questions, including biographies.
     # An explicit current-source request above is the only path that bypasses memory.
-    report(
-        "memory_lookup",
-        (
-            f"Found {len(saved_chat_results)} relevant saved answer(s) in local and shared knowledge."
-            if progress_language == "en"
-            else f"Ditemukan {len(saved_chat_results)} jawaban tersimpan yang relevan di pengetahuan lokal dan bersama."
-        ),
-    )
     try:
         from . import chat_memory
         saved_chat_results = _retrieve_saved_chat_history(
@@ -3216,6 +3208,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         saved_chat_results = []
         saved_chat_context = ""
         local_answer_is_sufficient = False
+    report(
+        "memory_lookup",
+        (
+            f"Found {len(saved_chat_results)} relevant saved answer(s) in local and shared knowledge."
+            if progress_language == "en"
+            else f"Ditemukan {len(saved_chat_results)} jawaban tersimpan yang relevan di pengetahuan lokal dan bersama."
+        ),
+    )
 
     # A plain biography with no strong saved answer gets fresh source research,
     # then one compact synthesis. Strong saved answers remain on the memory path.
