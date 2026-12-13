@@ -1543,7 +1543,9 @@ def api_chat_progress(request):
             "active": active,
             "stage": str(progress.get("stage") or ("processing" if active else "complete")),
             "detail": str(progress.get("detail") or ""),
+            "started_at": progress.get("started_at"),
             "updated_at": progress.get("updated_at"),
+            "events": progress.get("events") if isinstance(progress.get("events"), list) else [],
         })
     finally:
         db.close()
