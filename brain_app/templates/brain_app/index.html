@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light"><meta name="theme-color" content="#11101c">
-<title>SIFO Super Chat Ultimate</title>
+<title>Ikmal Super Chat</title>
 <style>/* SIFO UI REBUILD · unified responsive design system */
 :root{
  --bg:#0a0d16;--surface:#111725;--surface-2:#172133;--surface-3:#202d43;
@@ -810,7 +810,7 @@ body{position:relative}
 <header class="topbar">
  <button class="icon-btn" id="nav-toggle" aria-controls="main-sidebar" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
  <button class="icon-btn" id="history-toggle" type="button" aria-controls="chat-history" aria-pressed="false" title="Sembunyikan panel riwayat chat" aria-label="Sembunyikan panel riwayat chat">▤</button>
- <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
+ <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">Ikmal Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
   
@@ -836,7 +836,7 @@ body{position:relative}
   <button data-page="voice"><span class="ico">♫</span><span class="nav-text">Voice Studio</span></button>
  </nav>
  <div class="nav-label">System</div><nav class="nav"><button data-page="overview"><span class="ico">▦</span><span class="nav-text">Overview</span></button><button data-page="settings"><span class="ico">⚙</span><span class="nav-text">Pengaturan</span></button></nav>
- <div class="side-bottom"><div class="server-card"><strong><span class="dot"></span>SIFO Local Engine</strong><p>Workspace privat di jaringan Anda</p></div><div class="muted" style="font-size:10px;text-align:center">SIFO • FLOSS AI Workspace</div></div>
+ <div class="side-bottom"><div class="server-card"><strong><span class="dot"></span>SIFO Local Engine</strong><p>Workspace privat di jaringan Anda</p></div><div class="muted" style="font-size:10px;text-align:center">Ikmal Super Chat • AI Workspace</div></div>
 </aside>
 <div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah lebar menu kiri" tabindex="0" title="Seret untuk memperlebar atau memperkecil menu kiri"></div>
 <aside class="chat-history chat-history-panel" id="chat-history" aria-label="Riwayat percakapan">
@@ -887,7 +887,7 @@ body{position:relative}
  </div>
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
 
- <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
+ <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di Ikmal Super Chat</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="paste-btn" type="button" title="Tempel dari clipboard" aria-label="Tempel dari clipboard">▣</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
  <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><div class="audio-transport-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button></div><div class="audio-settings-controls"><label for="karaoke-engine">Engine <select id="karaoke-engine" class="select"><option value="piper">Piper</option><option value="espeak-ng" disabled title="Pasang paket sistem espeak-ng untuk mengaktifkan engine ini">eSpeak NG · belum terpasang</option></select></label><label for="karaoke-model">Model <select id="karaoke-model" class="select" disabled><option value="">Memuat model…</option></select></label><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div></div>
 
