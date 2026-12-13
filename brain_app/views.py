@@ -1738,7 +1738,12 @@ def api_chat_upload(request):
             except Exception:
                 logger.exception("Could not persist chat progress stage %s", stage)
 
-        report_progress("routing", "Memeriksa jenis permintaan dan memilih alur pemrosesan.")
+        report_progress(
+            "routing",
+            "Checking the request type and selecting a processing workflow."
+            if str(language or "id").lower().startswith("en")
+            else "Memeriksa jenis permintaan dan memilih alur pemrosesan.",
+        )
         try:
             # A URL-only chat turn uses the browser-style HTML reader, not AI research.
             direct_page = re.fullmatch(
@@ -1764,6 +1769,7 @@ def api_chat_upload(request):
                         chat_owner_id=owner_id,
                         chat_conversation_id=conversation_id,
                         progress_callback=report_progress,
+                        progress_language=language,
                     )
         except OllamaRequestCancelled:
             try:
