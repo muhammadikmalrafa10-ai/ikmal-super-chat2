@@ -1,5 +1,6 @@
 import inspect
 import io
+import json
 import os
 import wave
 import stat
@@ -7,7 +8,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
 from brain_app import providers, debat, media, services, views
 
@@ -434,18 +435,59 @@ class VoiceSynthesisTests(SimpleTestCase):
 
     def test_tts_accepts_voice_id_and_does_not_silently_truncate_text(self):
         voice = self.FakeVoice()
-        text = "kata " * 300
+        text = "kata " * 3000
         with patch.object(media, "_muat_voice", return_value=voice) as load:
             audio = media.tts_ke_wav(text, "id", "custom-id")
         load.assert_called_once_with("custom-id", "id")
         self.assertEqual(voice.calls, [text.strip()])
+        self.assertGreater(len(text), 12000)
         self.assertTrue(audio.startswith(b"RIFF"))
 
-    def test_karaoke_rejects_empty_and_over_limit_text(self):
+    def test_karaoke_rejects_empty_text(self):
         with self.assertRaises(ValueError):
             media.karaoke_wav("   ")
-        with self.assertRaises(ValueError):
-            media.karaoke_wav("x" * 12001)
+
+    def test_karaoke_synthesizes_long_text_in_bounded_phrases_without_truncation(self):
+        voice = self.FakeVoice()
+        text = "kata " * 3000
+        clean_text = text.strip()
+        with patch.object(media, "_muat_voice", return_value=voice):
+            audio, timeline = media.karaoke_wav(text, "id", "custom-id")
+
+        self.assertTrue(audio.startswith(b"RIFF"))
+        self.assertGreater(len(clean_text), 12000)
+        self.assertEqual(sum(len(call.split()) for call in voice.calls), 3000)
+        self.assertLess(len(voice.calls), 3000)
+        self.assertTrue(all(len(call.split()) <= 12 for call in voice.calls))
+        self.assertTrue(all(
+            clean_text[item["indeks_mulai"]:item["indeks_selesai"]] == item["teks"]
+            for item in timeline
+        ))
+        self.assertEqual(timeline[0]["indeks_mulai"], 0)
+        self.assertEqual(timeline[-1]["indeks_selesai"], len(clean_text))
+
+    def test_karaoke_api_accepts_text_longer_than_12000_characters(self):
+        text = "kata " * 2600
+        request = RequestFactory().post(
+            "/api/suara/karaoke/",
+            data=json.dumps({
+                "teks": text, "bahasa": "id", "voice_id": "id-test", "engine": "piper",
+            }),
+            content_type="application/json",
+            HTTP_HOST="localhost",
+        )
+        voice = {"id": "id-test", "language": "id", "available": True}
+        with patch.object(media, "bahasa_voice_valid", return_value=True), \
+             patch.object(media, "daftar_voice", return_value=[voice]), \
+             patch.object(media, "karaoke_wav", return_value=(b"RIFFaudio", [{
+                 "mulai": 0.0, "selesai": 1.0, "teks": "kata",
+                 "indeks_mulai": 0, "indeks_selesai": 4,
+             }])) as synthesize:
+            response = views.api_suara_karaoke(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(len(text), 12000)
+        synthesize.assert_called_once_with(text, "id", "id-test", engine="piper")
 
     def test_tts_rejects_voice_from_a_different_language(self):
         with patch.object(media, "daftar_voice", return_value=[

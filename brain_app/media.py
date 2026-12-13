@@ -660,15 +660,37 @@ KARAOKE_WORD_PAUSE_SECONDS = 0.5
 KARAOKE_SENTENCE_PAUSE_SECONDS = KARAOKE_WORD_PAUSE_SECONDS
 
 
-def _pecah_segment_dengan_offset(teks, maks_kata=None):
-    """Split karaoke into one spoken word per segment, preserving source offsets."""
+def _pecah_segment_dengan_offset(teks, maks_kata=12):
+    """Group karaoke into short speech phrases while preserving exact source offsets.
+
+    Each phrase is synthesized in one engine call; the player interpolates word
+    progress within the phrase. This reduces per-word process overhead on long text.
+    """
     tokens = list(re.finditer(r"\S+", teks))
     if not tokens:
         return []
-    return [
-        (token.group(), token.start(), token.end())
-        for token in tokens
-    ]
+    try:
+        max_words = max(1, int(maks_kata or 12))
+    except (TypeError, ValueError):
+        max_words = 12
+
+    segments = []
+    first_token_index = 0
+    for index, token in enumerate(tokens):
+        next_token = tokens[index + 1] if index + 1 < len(tokens) else None
+        word_count = index - first_token_index + 1
+        gap = teks[token.end():next_token.start()] if next_token else ""
+        sentence_end = token.group()[-1:] in {".", "!", "?", "。", "！", "？", "…"}
+        paragraph_end = "\n\n" in gap or "\r\n\r\n" in gap
+        if word_count >= max_words or sentence_end or paragraph_end or next_token is None:
+            first_token = tokens[first_token_index]
+            segments.append((
+                teks[first_token.start():token.end()],
+                first_token.start(),
+                token.end(),
+            ))
+            first_token_index = index + 1
+    return segments
 
 
 def _sintesis_piper(voice, teks):
@@ -783,8 +805,6 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
     if not isinstance(teks, str) or not teks.strip():
         raise ValueError("Teks karaoke kosong.")
     teks = teks.strip()
-    if len(teks) > 12000:
-        raise ValueError("Teks karaoke maksimal 12.000 karakter.")
     if not bahasa_voice_valid(bahasa):
         raise ValueError("Kode bahasa TTS tidak valid.")
 
@@ -869,12 +889,10 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
     return output.getvalue(), timeline
 
 def tts_ke_wav(teks, bahasa="id", voice_id=None):
-    """Synthesize up to the API's 12,000-character limit without silent truncation."""
+    """Synthesize the complete supplied text without an application-level length cap."""
     if not isinstance(teks, str) or not teks.strip():
         raise ValueError("Teks TTS kosong.")
     teks = teks.strip()
-    if len(teks) > 12000:
-        raise ValueError("Teks TTS maksimal 12.000 karakter.")
     voice = _muat_voice(voice_id, bahasa)
     audio = _sintesis_piper(voice, teks)
     with wave.open(io.BytesIO(audio), "rb") as wav_file:

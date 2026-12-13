@@ -1166,7 +1166,7 @@ const createChatConversationId=()=>{
  else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 };
-let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUrl=null,audioRequestId=0,audioSeeking=false,recorder=null,tokenUsage={prompt:0,output:0},activeSubtitle='',subtitleTimeline=[],voiceCatalog=[],ttsStudioObjectUrl=null;
+let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUrl=null,audioRequestId=0,audioSeeking=false,recorder=null,tokenUsage={prompt:0,output:0},activeSubtitle='',subtitleTimeline=[],voiceCatalog=[],ttsStudioObjectUrl=null,karaokeSynthesisController=null;
 let karaokeEngineCatalog=[],karaokeModelCatalog={piper:[], 'espeak-ng':[]};
 const sidebarResizer=$('sidebar-resizer');
 if(sidebarResizer){
@@ -3757,6 +3757,7 @@ function karaokeWordWeights(words){
  });
  function stopKaraokePlayback(resetDisplay=true){
  stopKaraokeAnimation();
+ if(karaokeSynthesisController){karaokeSynthesisController.abort();karaokeSynthesisController=null}
  audioRequestId++;
  if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
@@ -3769,6 +3770,7 @@ async function playKaraoke(text,content){
   const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
   const cleanText=String(fromRenderedChat||text||'').trim();
   if(!cleanText){status('Tidak ada teks untuk diputar.');return}
+  if(karaokeSynthesisController){karaokeSynthesisController.abort();karaokeSynthesisController=null}
   const requestId=++audioRequestId;
   if(audioNow){
    audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;
@@ -3799,7 +3801,7 @@ async function playKaraoke(text,content){
    $('karaoke-display').setAttribute('aria-busy','true');
    $('subtitle-live-state').textContent='Membuat audio TTS per kata…';
    const controller=new AbortController();
-   const synthesisTimeout=setTimeout(()=>controller.abort(),300000);
+   karaokeSynthesisController=controller;
    let response;
    try{
     response=await api('/api/suara/karaoke/',{
@@ -3808,10 +3810,10 @@ async function playKaraoke(text,content){
      body:JSON.stringify({teks:cleanText,bahasa:lang,voice_id:voiceId,engine}),
      signal:controller.signal
     });
-   }catch(requestError){
-    if(requestError.name==='AbortError')throw Error('Sintesis TTS melewati batas waktu 5 menit. Coba teks lebih pendek atau periksa status engine/voice.');
-    throw requestError;
-   }finally{clearTimeout(synthesisTimeout);$('karaoke-display').removeAttribute('aria-busy')}
+   }finally{
+    if(karaokeSynthesisController===controller)karaokeSynthesisController=null;
+    $('karaoke-display').removeAttribute('aria-busy');
+   }
    const d=await response.json();
    if(requestId!==audioRequestId)return;
    if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');

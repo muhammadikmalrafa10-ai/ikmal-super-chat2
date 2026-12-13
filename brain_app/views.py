@@ -1269,9 +1269,6 @@ def api_suara_karaoke(request):
     data = _json_body(request)
     if data is None or not isinstance(data.get("teks"), str) or not data["teks"].strip():
         return _bad("Teks wajib diisi.")
-    if len(data["teks"]) > 12000:
-        return _bad("Teks karaoke maksimal 12.000 karakter.", status=413)
-
     engine = str(data.get("engine") or "piper").strip().lower()
     if engine not in {"piper", "espeak-ng"}:
         return _bad("Engine TTS tidak dikenal. Pilih Piper Neural atau eSpeak NG.")
@@ -1422,8 +1419,6 @@ def api_suara_tts(request):
     data = _json_body(request)
     if data is None or not isinstance(data.get("teks"), str) or not data["teks"].strip():
         return _bad("Teks wajib diisi.")
-    if len(data["teks"]) > 12000:
-        return _bad("Teks TTS maksimal 12.000 karakter.", status=413)
     language = data.get("bahasa", "id")
     allowed_languages = {item["language"] for item in media_engine.daftar_voice()}
     if not media_engine.bahasa_voice_valid(language) or language not in allowed_languages:
