@@ -1055,6 +1055,19 @@ if ! run_as_app_user "$DIR/venv/bin/python3" -m pip --version >/dev/null 2>&1; t
 fi
 # pip keeps every installed distribution that already satisfies requirements.
 run_as_app_user "$DIR/venv/bin/python3" -m pip install -r "$DIR/requirements.txt"
+
+# Guard critical runtime imports explicitly. The HTML reader is imported while
+# Django loads brain_app.views, so a missing readability-lxml package prevents
+# the entire SIFO Web UI service from starting. Repair it in the same venv used
+# by systemd, then fail installation clearly if the import still is unavailable.
+if ! run_as_app_user "$DIR/venv/bin/python3" -c "from readability import Document" >/dev/null 2>&1; then
+  warning "Modul readability belum tersedia; memasang ulang paket readability-lxml pada virtualenv SIFO." "The readability module is missing; reinstalling readability-lxml into the SIFO virtual environment."
+  run_as_app_user "$DIR/venv/bin/python3" -m pip install --upgrade "readability-lxml>=0.8.1"
+fi
+if ! run_as_app_user "$DIR/venv/bin/python3" -c "from readability import Document" >/dev/null 2>&1; then
+  error "Modul readability tetap tidak dapat diimpor. Instalasi dihentikan sebelum service SIFO direstart; periksa koneksi dan log pip." "The readability module still cannot be imported. Installation is stopping before restarting SIFO; inspect connectivity and pip logs."
+  exit 1
+fi
 if ! run_as_app_user test -x "$DIR/venv/bin/litellm"; then
   error "LiteLLM tidak ditemukan di virtualenv utama SIFO setelah instalasi dependensi." "LiteLLM is missing from the primary SIFO virtual environment after dependency installation."
   exit 1
