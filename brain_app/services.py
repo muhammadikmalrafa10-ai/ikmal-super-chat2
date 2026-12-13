@@ -2371,7 +2371,7 @@ def _biography_response_is_model_limit(answer):
 def _public_biography_unavailable_response(query, language):
     """Explain a failed live lookup without asking the model to invent the answer."""
     subject = _public_biography_subject(query) or str(query or "").strip()
-    if (progress_language or language) == "en":
+    if language == "en":
         return (
             f"# Source verification unavailable: {subject}\n\n"
             "SIFO could not retrieve usable English Wikipedia, Fandom/Wikia, or other "
