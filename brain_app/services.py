@@ -51,6 +51,11 @@ MAX_TOOL_ROUNDS = 5
 
 logger = logging.getLogger(__name__)
 
+# Keep post-answer knowledge extraction off the request path. One worker and a
+# tiny queue prevent background learning from building up or spawning GPU jobs.
+_CHAT_LEARNING_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sifo-chat-learning")
+_CHAT_LEARNING_SLOTS = threading.BoundedSemaphore(2)
+
 
 def embedding_dimensions():
     try:
@@ -615,6 +620,37 @@ def belajar_dari_interaksi(pertanyaan, jawaban_ai, konteks_baru=""):
     except Exception as exc:
         return {"ok": False, "alasan": f"Gagal menyimpan/sinkronisasi: {exc}",
                 "recovery": "Data sumber Markdown mungkin sudah tersimpan di Git; jalankan Sinkronisasi Git untuk membangun indeks SQLite."}
+
+
+def _schedule_chat_learning(pertanyaan, jawaban_ai, konteks_baru=""):
+    """Queue evidence-backed learning without delaying the already generated reply."""
+    if not str(konteks_baru or "").strip():
+        return False
+    if not _CHAT_LEARNING_SLOTS.acquire(blocking=False):
+        logger.info("Skipping deferred self-learning: bounded queue is full")
+        return False
+    try:
+        future = _CHAT_LEARNING_EXECUTOR.submit(
+            belajar_dari_interaksi, pertanyaan, jawaban_ai, konteks_baru
+        )
+    except Exception:
+        _CHAT_LEARNING_SLOTS.release()
+        logger.exception("Could not queue deferred chat learning")
+        return False
+
+    def finish_learning(task):
+        _CHAT_LEARNING_SLOTS.release()
+        try:
+            result = task.result()
+            if isinstance(result, dict) and result.get("ok"):
+                logger.info("Deferred chat learning saved: %s", result.get("judul", "knowledge"))
+            elif isinstance(result, dict):
+                logger.debug("Deferred chat learning skipped: %s", result.get("alasan", "not applicable"))
+        except Exception:
+            logger.exception("Deferred chat learning failed after the reply was delivered")
+
+    future.add_done_callback(finish_learning)
+    return True
 
 
 def pulihkan_sqlite_dari_git_snapshot(snapshot_path=None):
@@ -2974,7 +3010,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         # Keep this source-first path independent from generic skills, history prompts,
         # multi-round tool calls, long retries, and article-repair passes.
         try:
-            biography_evidence = _research_public_biography(pertanyaan, max_pages=40)
+            biography_evidence = _research_public_biography(pertanyaan, max_pages=12)
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -3009,7 +3045,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     # then one compact synthesis. Strong saved answers remain on the memory path.
     if biography_requested and not local_answer_is_sufficient:
         try:
-            biography_evidence = _research_public_biography(pertanyaan, max_pages=40)
+            biography_evidence = _research_public_biography(pertanyaan, max_pages=12)
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -3335,11 +3371,30 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     f"untuk model chat ({percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
                     "Periksa OLLAMA_VULKAN=1, runner Vulkan, dan log layanan Ollama."
                 )
-        hasil_belajar = (
-            {"ok": False, "alasan": "Self-learning online dilewati agar mode offline tidak mengakses internet."}
-            if offline_mode_used else
-            belajar_dari_interaksi(pertanyaan, jawaban, konteks_terkumpul)
-        )
+        if offline_mode_used:
+            hasil_belajar = {
+                "ok": False,
+                "alasan": "Self-learning online dilewati agar mode offline tidak mengakses internet.",
+            }
+        elif konteks_terkumpul.strip():
+            queued = _schedule_chat_learning(pertanyaan, jawaban, konteks_terkumpul)
+            hasil_belajar = {
+                "ok": False,
+                "queued": queued,
+                "alasan": (
+                    "Ekstraksi pengetahuan dijalankan di latar belakang setelah jawaban dikirim."
+                    if queued else
+                    "Antrean belajar sedang penuh; jawaban dan indeks pengetahuan bersama tetap tersimpan."
+                ),
+            }
+        else:
+            # The saved chat answer is indexed by chat_memory in the request view.
+            # Avoid an extra model completion merely to decide whether small talk
+            # or an ordinary answer should also become a permanent knowledge note.
+            hasil_belajar = {
+                "ok": False,
+                "alasan": "Ekstraksi AI tambahan dilewati agar jawaban umum lebih cepat; indeks jawaban chat tetap aktif.",
+            }
         if hasil_belajar.get("ok"):
             jejak_proses.append(f"🧠 Memori baru: '{hasil_belajar['judul']}' + Git commit!")
         return {
