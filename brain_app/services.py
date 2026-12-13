@@ -2371,7 +2371,7 @@ def _biography_response_is_model_limit(answer):
 def _public_biography_unavailable_response(query, language):
     """Explain a failed live lookup without asking the model to invent the answer."""
     subject = _public_biography_subject(query) or str(query or "").strip()
-    if language == "en":
+    if (progress_language or language) == "en":
         return (
             f"# Source verification unavailable: {subject}\n\n"
             "SIFO could not retrieve usable English Wikipedia, Fandom/Wikia, or other "
@@ -2660,6 +2660,7 @@ def _append_all_biography_references(answer, sources, language):
 def _run_explicit_biography_research(
     query, evidence, provider, model, response_language,
     previous_summary="", summary_through_message_id=0, progress_callback=None,
+    progress_language=None,
 ):
     """Read all page text in batches, compose one article and persist it."""
     language = _normalize_chat_response_language(response_language)
@@ -3017,13 +3018,14 @@ def _retry_empty_chat_completion(
 
 
 
-def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None, progress_callback=None):
+def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None, progress_callback=None, progress_language=None):
+    progress_language = "en" if str(progress_language or response_language).lower().startswith("en") else "id"
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
 
     def report(stage, detail=""):
         if progress_callback:
             try:
-                if response_language == "en":
+                if progress_language == "en":
                     exact = {
                         "Mengenali jenis pertanyaan dan menentukan alur AI.": "Identifying the request type and selecting the AI workflow.",
                         "Permintaan meminta sumber terbaru; memulai pencarian Wikipedia, Fandom, dan sumber relevan.": "The request requires current sources; searching Wikipedia, Fandom, and other relevant sources.",
@@ -3054,7 +3056,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     report(
         "routing",
         "Identifying the request type and selecting the AI workflow."
-        if response_language == "en"
+        if progress_language == "en"
         else "Mengenali jenis pertanyaan dan menentukan alur AI.",
     )
     biography_requested = bool(_public_biography_subject(pertanyaan))
@@ -3094,6 +3096,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             previous_summary=summary_context or "",
             summary_through_message_id=summary_through_message_id or 0,
             progress_callback=progress_callback,
+            progress_language=progress_language,
         )
 
     # Reuse trustworthy saved context for ordinary questions, including biographies.
