@@ -1126,17 +1126,26 @@ const uiLanguage=()=>{
 const $=id=>document.getElementById(id), csrf=()=>{const x=document.cookie.split('; ').find(v=>v.trim().startsWith('csrftoken='));return x?decodeURIComponent(x.split('=').slice(1).join('=')):''};
 const api=async(url,opts={})=>{
  const h=new Headers(opts.headers||{});if(csrf())h.set('X-CSRFToken',csrf());
+ const isKaraokeRequest=String(url).includes('/api/suara/karaoke/');
  let r;
  try{r=await fetch(url,{...opts,headers:h,credentials:'same-origin'})}
  catch(cause){
-  const error=new Error(uiLanguage()==='en'
-   ?'Connection to SIFO was interrupted. The request may still be running. This chat keeps its conversation ID; use Retry after reconnecting to check or resume it.'
-   :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. ID percakapan tetap terpasang pada sesi chat ini; gunakan Retry setelah tersambung kembali untuk memeriksa atau melanjutkan.');
+  // A user pressing Stop (or replacing the current playback) intentionally aborts
+  // synthesis. Do not misreport that cancellation as a broken SIFO connection.
+  if(cause?.name==='AbortError')throw cause;
+  const message=isKaraokeRequest
+   ?(uiLanguage()==='en'
+     ?'The TTS connection was interrupted. SIFO may still be synthesizing the audio. Reconnect, then press Listen again; completed audio for the same text and voice will be reused.'
+     :'Koneksi TTS terputus. SIFO mungkin masih membuat audio. Sambungkan kembali, lalu tekan Dengarkan lagi; audio yang sudah selesai untuk teks dan voice yang sama akan digunakan kembali.')
+   :(uiLanguage()==='en'
+     ?'Connection to SIFO was interrupted. The request may still be running. Reconnect and retry the operation.'
+     :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. Sambungkan kembali dan ulangi tindakan tersebut.');
+  const error=new Error(message);
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
  }
  if(!r.ok){
   let d={};
-  try{d=await readApiJson(r)}
+  try{d=await readApiJson(r,url)}
   catch(cause){
    if(cause.code==='SIFO_NETWORK_ERROR'){
     cause.status=r.status;cause.data={};throw cause;
@@ -1147,12 +1156,17 @@ const api=async(url,opts={})=>{
  }
  return r;
 };
-const readApiJson=async response=>{
+const readApiJson=async(response,requestUrl='')=>{
  try{return await response.json()}
  catch(cause){
-  const error=new Error(uiLanguage()==='en'
-   ?'The connection closed before SIFO returned the complete response. The saved conversation can be checked and resumed with Retry.'
-   :'Koneksi terputus sebelum SIFO mengirim respons lengkap. Percakapan yang tersimpan dapat diperiksa dan dilanjutkan dengan Retry.');
+  const isKaraokeRequest=String(requestUrl).includes('/api/suara/karaoke/');
+  const error=new Error(isKaraokeRequest
+   ?(uiLanguage()==='en'
+     ?'The TTS connection closed before the audio response was complete. Reconnect and press Listen again; SIFO will reuse the completed synthesis when available.'
+     :'Koneksi TTS terputus sebelum respons audio selesai. Sambungkan kembali dan tekan Dengarkan lagi; SIFO akan menggunakan hasil sintesis yang sudah selesai bila tersedia.')
+   :(uiLanguage()==='en'
+     ?'The connection closed before SIFO returned the complete response. Reconnect and retry the operation; your chat history remains saved.'
+     :'Koneksi terputus sebelum SIFO mengirim respons lengkap. Sambungkan kembali dan ulangi tindakan; riwayat chat tetap tersimpan.'));
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
  }
 };
@@ -3814,7 +3828,7 @@ async function playKaraoke(text,content){
     if(karaokeSynthesisController===controller)karaokeSynthesisController=null;
     $('karaoke-display').removeAttribute('aria-busy');
    }
-   const d=await response.json();
+   const d=await readApiJson(response,'/api/suara/karaoke/');
    if(requestId!==audioRequestId)return;
    if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
    const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
