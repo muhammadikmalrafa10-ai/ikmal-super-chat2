@@ -1574,6 +1574,21 @@ function appendInlineMarkdown(parent,source){
  if(last<value.length)parent.append(document.createTextNode(value.slice(last)))
 }
 let articleRenderSequence=0;
+function splitReadableParagraph(value){
+ const text=String(value??'').replace(/\\s+/g,' ').trim();
+ if(!text)return [];
+ // Add visual paragraph boundaries to long flattened model/source output.
+ // The sentence text and its order are preserved exactly.
+ const sentences=text.match(/[^.!?]+[.!?]+(?:[”’"')\\]]+)?|[^.!?]+$/gu)||[text];
+ if(text.length<=680||sentences.length<5)return [text];
+ const groups=[];let current=[];
+ for(const sentence of sentences){
+  current.push(sentence.trim());
+  if(current.length>=3){groups.push(current.join(' ').trim());current=[]}
+ }
+ if(current.length)groups.push(current.join(' ').trim());
+ return groups;
+}
 function renderMarkdownArticle(container,raw){
  const articleRenderId='sifo-article-'+(++articleRenderSequence),fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
  const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0;
@@ -1616,7 +1631,7 @@ function renderMarkdownArticle(container,raw){
  }
  if(/^>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
- const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
+ const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\\s|^~~~|^>\\s?|^(\\s*)([-+*]|\\d+[.)])\\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}splitReadableParagraph(para.join(' ')).forEach(chunk=>{const p=document.createElement('p');appendInlineMarkdown(p,chunk);container.append(p)})
  }
  const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar Isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const head=document.createElement('div');head.className='article-toc-head';const title=document.createElement('strong');title.textContent=tocLabel;const toggle=document.createElement('button');toggle.type='button';toggle.className='article-toc-toggle';toggle.textContent=uiLanguage()==='en'?'Hide':'Sembunyikan';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label',uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi');head.append(title,toggle);nav.append(head);const ol=document.createElement('ol');ol.className='article-toc-list';ol.id=articleRenderId+'-toc';toggle.setAttribute('aria-controls',ol.id);const sectionNumbers=[0,0,0];heads.forEach(x=>{const depth=Math.max(0,Math.min(2,x.level-2));if(depth>0&&sectionNumbers[0]===0)sectionNumbers[0]=1;if(depth>1&&sectionNumbers[1]===0)sectionNumbers[1]=1;sectionNumbers[depth]+=1;for(let n=depth+1;n<sectionNumbers.length;n++)sectionNumbers[n]=0;const li=document.createElement('li'),a=document.createElement('a'),num=document.createElement('span');if(depth>0){li.className='toc-sub';li.style.paddingLeft=(depth*18)+'px'}num.className='toc-number';num.textContent=sectionNumbers.slice(0,depth+1).join('.');a.href='#'+x.id;a.textContent=x.label;li.append(num,a);ol.append(li)});nav.append(ol);toggle.addEventListener('click',()=>{const expanded=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!expanded));ol.hidden=expanded;toggle.textContent=expanded?(uiLanguage()==='en'?'Show':'Tampilkan'):(uiLanguage()==='en'?'Hide':'Sembunyikan');toggle.setAttribute('aria-label',expanded?(uiLanguage()==='en'?'Expand table of contents':'Tampilkan daftar isi'):(uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi'))});container.insertBefore(nav,container.firstChild)}
  if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
