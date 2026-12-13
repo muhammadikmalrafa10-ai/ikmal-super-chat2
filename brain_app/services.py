@@ -2518,7 +2518,7 @@ def _format_biography_source_body(text, subject, language="id"):
     )
     for heading in sorted(headings, key=len, reverse=True):
         pattern = re.compile(
-            r"(?<![\w])(" + re.escape(heading) + r")(?=\s+[A-ZÀ-ÖØ-Þ0-9“])"
+            r"(?<![\w])(" + re.escape(heading) + r")(?=\s+[A-ZÀ-ÖØ-Þ0-9“↑])"
         )
         value = pattern.sub(lambda match: "\n\n## " + match.group(1) + "\n\n", value)
 
@@ -2535,11 +2535,11 @@ def _format_biography_source_body(text, subject, language="id"):
             None,
         )
         if heading:
-            formatted_lines.extend(["", f"## {heading}", ""])
+            formatted_lines.extend(["", f"#### {heading}", ""])
             in_references = heading.casefold() in {"references", "referensi"}
             continue
         if stripped.startswith("## "):
-            formatted_lines.extend(["", stripped, ""])
+            formatted_lines.extend(["", "#### " + stripped[3:].strip(), ""])
             in_references = stripped[3:].strip().casefold() in {"references", "referensi"}
             continue
         if in_references and "↑" in stripped:
