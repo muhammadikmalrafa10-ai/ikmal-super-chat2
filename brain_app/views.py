@@ -105,6 +105,42 @@ def _set_chat_generation_metadata(db, conversation_id, request_id, status):
     )
 
 
+def _set_chat_progress(owner_id, conversation_id, request_id, stage, detail=""):
+    """Persist the live, request-scoped progress without touching transcript rows."""
+    db = get_db()
+    try:
+        row = db.execute(
+            "SELECT summary, through_message_id, last_stats_json FROM chat_context_state WHERE conversation_id=?",
+            (conversation_id,),
+        ).fetchone()
+        summary = row[0] if row else ""
+        through = row[1] if row else 0
+        try:
+            stats = json.loads(row[2] or "{}") if row else {}
+            if not isinstance(stats, dict):
+                stats = {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            stats = {}
+        stats["sifo_request_id"] = request_id
+        stats["sifo_generation_status"] = "processing"
+        stats["sifo_progress"] = {
+            "stage": str(stage or "processing")[:48],
+            "detail": str(detail or "")[:240],
+            "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        }
+        db.execute(
+            """INSERT INTO chat_context_state(conversation_id, summary, through_message_id, last_stats_json)
+               VALUES(?,?,?,?)
+               ON CONFLICT(conversation_id) DO UPDATE SET
+                 last_stats_json=excluded.last_stats_json, updated_at=CURRENT_TIMESTAMP""",
+            (conversation_id, summary or "", through or 0,
+             json.dumps(stats, ensure_ascii=False, separators=(",", ":"))),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
 def _persist_chat_assistant_status(
     conversation_id, assistant_message_id, content, request_id, generation_status="retryable"
 ):
@@ -1446,6 +1482,49 @@ def api_stats(request):
         db.close()
     return JsonResponse({"catatan": catatan, "relasi": relasi, "repos": repos})
 
+@require_GET
+@_authenticated_api_required
+def api_chat_progress(request):
+    """Return live progress only to the owner of the active conversation."""
+    owner_id = _chat_owner_id(request)
+    conversation_id = (request.GET.get("conversation_id") or "").strip()
+    request_id = (request.GET.get("request_id") or "").strip()
+    try:
+        conversation_id = uuid.UUID(conversation_id).hex
+    except (ValueError, AttributeError, TypeError):
+        return _bad("ID percakapan tidak valid.")
+    if not request_id or len(request_id) > 80:
+        return _bad("ID permintaan chat tidak valid.")
+    db = get_db()
+    try:
+        owned = db.execute(
+            "SELECT 1 FROM chat_sessions WHERE id=? AND owner_id=?",
+            (conversation_id, owner_id),
+        ).fetchone()
+        if not owned:
+            return _bad("Percakapan tidak ditemukan.", status=404)
+        row = db.execute(
+            "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
+            (conversation_id,),
+        ).fetchone()
+        try:
+            stats = json.loads(row[0] or "{}") if row else {}
+        except (TypeError, ValueError, json.JSONDecodeError):
+            stats = {}
+        if not isinstance(stats, dict) or stats.get("sifo_request_id") != request_id:
+            return JsonResponse({"active": False, "stage": "unknown", "detail": ""})
+        progress = stats.get("sifo_progress") or {}
+        active = stats.get("sifo_generation_status") == "processing" and _chat_upload_is_active(owner_id, conversation_id)
+        return JsonResponse({
+            "active": active,
+            "stage": str(progress.get("stage") or ("processing" if active else "complete")),
+            "detail": str(progress.get("detail") or ""),
+            "updated_at": progress.get("updated_at"),
+        })
+    finally:
+        db.close()
+
+
 @require_POST
 @_authenticated_api_required
 def api_chat_stop(request):
@@ -1653,6 +1732,13 @@ def api_chat_upload(request):
         finally:
             db.close()
 
+        def report_progress(stage, detail=""):
+            try:
+                _set_chat_progress(owner_id, conversation_id, request_id, stage, detail)
+            except Exception:
+                logger.exception("Could not persist chat progress stage %s", stage)
+
+        report_progress("routing", "Memeriksa jenis permintaan dan memilih alur pemrosesan.")
         try:
             # A URL-only chat turn uses the browser-style HTML reader, not AI research.
             direct_page = re.fullmatch(
@@ -1677,6 +1763,7 @@ def api_chat_upload(request):
                         response_language=language,
                         chat_owner_id=owner_id,
                         chat_conversation_id=conversation_id,
+                        progress_callback=report_progress,
                     )
         except OllamaRequestCancelled:
             try:
@@ -1709,6 +1796,7 @@ def api_chat_upload(request):
                 logger.exception("Could not persist Vulkan failure status for %s", conversation_id)
             return gpu_error
 
+        report_progress("finalizing", "Menyimpan jawaban dan memperbarui indeks pengetahuan.")
         compression_state = hasil.pop("_compression_state", None)
         answer = hasil.get("jawaban") or hasil.get("response") or ""
         if not isinstance(answer, str):
