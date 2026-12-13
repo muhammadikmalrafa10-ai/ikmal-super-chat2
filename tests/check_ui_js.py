@@ -40,14 +40,16 @@ tts_ui_contract = [
     "a.currentTime",
     "voiceCatalog.filter(v=>v.language===lang)",
     "new AbortController()",
-    "setTimeout(()=>controller.abort(),300000)",
-    "Sintesis TTS melewati batas waktu 5 menit",
+    "karaokeSynthesisController=controller",
+    "karaokeSynthesisController.abort()",
     "Membuat audio TTS per kata…",
     "removeAttribute('aria-busy')",
 ]
 missing_tts_ui = [item for item in tts_ui_contract if item not in html and item not in js]
 if missing_tts_ui:
     raise SystemExit("TTS UI contract missing: " + ", ".join(missing_tts_ui))
+if "setTimeout(()=>controller.abort(),300000)" in html:
+    raise SystemExit("Karaoke TTS must not enforce a fixed five-minute synthesis timeout.")
 if '<textarea id="subtitle-text"' in html:
     raise SystemExit("Full AI answer must not be exposed as an editable subtitle field.")
 if "subtitle-speed" in html:
