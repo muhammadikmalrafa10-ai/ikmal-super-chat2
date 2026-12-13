@@ -191,6 +191,40 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body h2{margin-top:1.8em}
 #page-chat .article-body h3{margin-top:1.45em}
 @media(max-width:680px){#page-chat .article-body{font-size:14px;line-height:1.68}#page-chat .article-body p{max-width:none}#page-chat .article-body .article-image{max-width:100%!important;max-height:340px;margin:.4em auto 1em}}
+/* Final article rhythm and table polish: predictable spacing, readable cells, safe overflow. */
+#page-chat .article-body{box-sizing:border-box;padding:2px 0 8px}
+#page-chat .article-body p{margin:0 0 1.12em;line-height:1.76}
+#page-chat .article-body h2{margin:2em 0 .78em;padding:0 0 .42em;line-height:1.28}
+#page-chat .article-body h3{margin:1.55em 0 .62em;line-height:1.32}
+#page-chat .article-body h4{margin:1.25em 0 .5em;line-height:1.35}
+#page-chat .article-body ul,#page-chat .article-body ol{margin:.45em 0 1.25em;padding-left:1.8em}
+#page-chat .article-body li{padding:.22em 0 .24em .12em;line-height:1.65}
+#page-chat .article-body li+li{margin-top:.12em}
+#page-chat .article-table-wrap{position:relative;display:block;box-sizing:border-box;width:100%;max-width:100%;margin:1.35em 0 1.65em;overflow-x:auto;overflow-y:hidden;border:1px solid color-mix(in srgb,var(--line) 88%,var(--accent));border-radius:12px;background:var(--surface);box-shadow:0 3px 12px rgba(0,0,0,.055);scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2)}
+#page-chat .article-table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#page-chat .article-body table{width:100%;min-width:560px;table-layout:auto;border:0;border-collapse:separate;border-spacing:0;font-size:.92em;line-height:1.58}
+#page-chat .article-body thead{position:sticky;top:0;z-index:1}
+#page-chat .article-body th{padding:12px 14px;background:color-mix(in srgb,var(--accent) 11%,var(--surface-2));color:var(--text);font-weight:750;text-align:left;white-space:normal;line-height:1.4;border:0;border-bottom:2px solid color-mix(in srgb,var(--accent) 30%,var(--line))}
+#page-chat .article-body td{padding:11px 14px;color:var(--text);text-align:left;vertical-align:top;border:0;border-bottom:1px solid color-mix(in srgb,var(--line) 82%,transparent);overflow-wrap:anywhere;word-break:normal}
+#page-chat .article-body tbody tr:nth-child(even){background:color-mix(in srgb,var(--surface-2) 58%,transparent)}
+#page-chat .article-body tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+#page-chat .article-body tbody tr:last-child td{border-bottom:0}
+#page-chat .article-body th:first-child,#page-chat .article-body td:first-child{font-weight:620}
+#page-chat .article-body td p{margin:0 0 .45em;line-height:1.55}
+#page-chat .article-body td p:last-child{margin-bottom:0}
+#page-chat .article-body td ul,#page-chat .article-body td ol{margin:.2em 0;padding-left:1.25em}
+#page-chat .article-body td li{padding:.08em 0}
+#page-chat .article-body td img{max-width:100%;height:auto}
+#page-chat .article-body .article-image{margin:.55em auto 1.45em}
+@media(max-width:760px){
+ #page-chat .article-body p{line-height:1.7}
+ #page-chat .article-body h2{margin-top:1.7em}
+ #page-chat .article-table-wrap{margin:1.05em 0 1.35em;border-radius:10px}
+ #page-chat .article-body table{min-width:520px;font-size:.88em}
+ #page-chat .article-body th{padding:10px 11px}
+ #page-chat .article-body td{padding:9px 11px}
+}
+@media(prefers-reduced-motion:reduce){#page-chat .article-body *{scroll-behavior:auto!important;transition:none!important}}
 /* Wikipedia-style TOC: anchored in the upper-right corner of each article. */
 #page-chat .article-toc{
  float:right;
