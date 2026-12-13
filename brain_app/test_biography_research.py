@@ -357,7 +357,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
              patch.object(services, "_create_biography_7z_archive", return_value=archive) as archive_call:
             evidence = services._research_public_biography(
                 "Who is Listio Sigit Prabowo? Check Wikipedia and other sources.",
-                max_pages=40,
+                max_pages=12,
             )
 
         self.assertIn("https://news.example/listyo-career", str(evidence))
@@ -615,10 +615,15 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(result, expected)
         memory.assert_called_once_with(query, 7, None)
         research.assert_called_once_with(query, max_pages=12)
-        synthesis.assert_called_once_with(
-            query, evidence, "litellm", "lfm3-nothink", "en",
-            previous_summary="", summary_through_message_id=0,
+        synthesis.assert_called_once()
+        self.assertEqual(
+            synthesis.call_args.args,
+            (query, evidence, "litellm", "lfm3-nothink", "en"),
         )
+        self.assertEqual(synthesis.call_args.kwargs["previous_summary"], "")
+        self.assertEqual(synthesis.call_args.kwargs["summary_through_message_id"], 0)
+        self.assertIsNone(synthesis.call_args.kwargs["progress_callback"])
+        self.assertEqual(synthesis.call_args.kwargs["progress_language"], "en")
         skill_plan.assert_not_called()
         generic_chat.assert_not_called()
 
@@ -651,10 +656,15 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertEqual(result, expected)
         research.assert_called_once_with(query, max_pages=12)
-        synthesis.assert_called_once_with(
-            query, evidence, "ollama", "lfm3-nothink:latest", "id",
-            previous_summary="", summary_through_message_id=0,
+        synthesis.assert_called_once()
+        self.assertEqual(
+            synthesis.call_args.args,
+            (query, evidence, "ollama", "lfm3-nothink:latest", "id"),
         )
+        self.assertEqual(synthesis.call_args.kwargs["previous_summary"], "")
+        self.assertEqual(synthesis.call_args.kwargs["summary_through_message_id"], 0)
+        self.assertIsNone(synthesis.call_args.kwargs["progress_callback"])
+        self.assertEqual(synthesis.call_args.kwargs["progress_language"], "id")
         memory.assert_not_called()
 
     def test_naruto_alias_targets_canonical_english_sources(self):
@@ -920,7 +930,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             return_value=[("ollama", "lfm3-nothink:latest")],
         ), patch.object(
             services, "chat_llm", side_effect=RuntimeError("model unavailable")
-        ), patch.object(
+        ) as chat, patch.object(
             services, "force_ollama_vulkan", return_value=False
         ):
             result = services.proses_chat_ai(
