@@ -2715,11 +2715,11 @@ def _run_explicit_biography_research(
                     "research_analysis",
                     (
                         f"Analyzing evidence batch {index} of {len(batches)} from the source pages."
-                        if language == "en"
+                        if (progress_language or language) == "en"
                         else f"Menganalisis kelompok bukti {index}/{len(batches)} dari halaman sumber."
                     ),
                 )
-            if language == "en":
+            if (progress_language or language) == "en":
                 system_prompt = (
                     "You are a meticulous research analyst. Read every supplied page segment. "
                     "Extract all relevant supported facts, dates, career milestones, roles, official "
@@ -2759,7 +2759,7 @@ def _run_explicit_biography_research(
             progress_callback(
                 "research_synthesis",
                 "Combining source analyses into an evidence dossier."
-                if language == "en"
+                if (progress_language or language) == "en"
                 else "Menggabungkan hasil analisis sumber menjadi dossier bukti.",
             )
         dossier = _reduce_biography_analyses(analyses, candidates)
@@ -2769,7 +2769,7 @@ def _run_explicit_biography_research(
             f"{item.get('url') or ''}"
             for item in sources
         )
-        if language == "en":
+        if (progress_language or language) == "en":
             final_prompt = (
                 "You are a senior encyclopedic editor. Write the complete finished answer using the "
                 "entire evidence dossier. Never mention AI, providers, Ollama, retries, empty responses, "
@@ -2808,7 +2808,7 @@ def _run_explicit_biography_research(
             progress_callback(
                 "research_synthesis",
                 "Drafting the final article with citations from the collected sources."
-                if language == "en"
+                if (progress_language or language) == "en"
                 else "Menyusun artikel akhir dengan sitasi dari sumber yang dikumpulkan.",
             )
         final_result = _call_biography_research_model(
@@ -2833,7 +2833,7 @@ def _run_explicit_biography_research(
             progress_callback(
                 "research_archive",
                 "Saving the article and source catalogue to SQLite-Git."
-                if language == "en"
+                if (progress_language or language) == "en"
                 else "Menyimpan artikel dan katalog sumber ke SQLite-Git.",
             )
         if isinstance(evidence, BiographyResearchEvidence):
@@ -3136,6 +3136,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             previous_summary=summary_context or "",
             summary_through_message_id=summary_through_message_id or 0,
             progress_callback=progress_callback,
+            progress_language=progress_language,
         )
 
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
