@@ -3039,11 +3039,26 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     }
                     detail = exact.get(detail, detail)
                     detail = re.sub(
-                        r"Meminta respons model AI \(putaran (\d+)/(\d+)\)\.",
-                        r"Requesting an AI model response (round \1 of \2).",
+                        r"Meminta respons model AI \(putaran (\d+)/(\d+); (.+)\)\.",
+                        r"Requesting a response from \3 (round \1 of \2).",
+                        detail,
+                    )
+                    detail = re.sub(
+                        r"Model (.+) mengembalikan (\d+) permintaan tool\.",
+                        r"\1 returned \2 tool request(s).",
+                        detail,
+                    )
+                    detail = re.sub(
+                        r"Model (.+) mengembalikan teks jawaban\.",
+                        r"\1 returned a text response.",
                         detail,
                     )
                     detail = re.sub(r"Menjalankan tool: (.+)\.", r"Running tool: \1.", detail)
+                    detail = re.sub(
+                        r"Tool (.+) selesai dalam (\d+) ms\.",
+                        r"Tool \1 completed in \2 ms.",
+                        detail,
+                    )
                     detail = re.sub(
                         r"Model meminta (\d+) tool; menjalankan tool yang diperlukan\.",
                         r"The model requested \1 tool(s); running them.",
@@ -3230,7 +3245,10 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     for round_index in range(MAX_TOOL_ROUNDS):
         check_ollama_cancelled()
-        report("model_request", f"Meminta respons model AI (putaran {round_index + 1}/{MAX_TOOL_ROUNDS}).")
+        report(
+            "model_request",
+            f"Meminta respons model AI (putaran {round_index + 1}/{MAX_TOOL_ROUNDS}; {label_otak}).",
+        )
         response_failure = None
         recovery_messages = messages
         empty_response_failed = False
@@ -3351,6 +3369,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
         pesan_asisten = {"role": "assistant", "content": resp.get("content") or ""}
         tool_calls = resp.get("tool_calls") or []
+        report(
+            "model_response",
+            (
+                f"Model {label_otak} mengembalikan {len(tool_calls)} permintaan tool."
+                if tool_calls
+                else f"Model {label_otak} mengembalikan teks jawaban."
+            ),
+        )
         if tool_calls:
             pesan_asisten["tool_calls"] = tool_calls
         messages.append(pesan_asisten)
@@ -3364,6 +3390,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     args = {}
                 jejak_proses.append(f"🛠️ {fname}: {next(iter(args.values()), '') if args else ''}")
                 report("tool_execution", f"Menjalankan tool: {fname}.")
+                tool_started_at = time.monotonic()
 
                 skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
                 if fname in skill_tool_names:
@@ -3380,6 +3407,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     )
                 else:
                     hasil = fungsi(**args) if fungsi else "Alat tidak dikenal."
+                tool_elapsed_ms = max(0, int((time.monotonic() - tool_started_at) * 1000))
+                report(
+                    "tool_execution",
+                    f"Tool {fname} selesai dalam {tool_elapsed_ms} ms.",
+                )
                 if fname == "load_opencode_skill" and str(hasil).startswith("[OPENCODE SKILL LOADED:"):
                     skill_id = str(args.get("skill_id") or "").strip()
                     if skill_id and skill_id not in skills_used:
