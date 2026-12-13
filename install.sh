@@ -1422,6 +1422,14 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator init
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator check
 
+# Run Django's startup checks before touching the running web service.
+# This catches URL/view import failures during installation instead of leaving
+# systemd with a broken SIFO Web UI after an apparently successful install.
+if ! run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" check; then
+  error "Pemeriksaan Django gagal. Service SIFO yang sedang berjalan tidak direstart; perbaiki error di atas terlebih dahulu." "Django preflight checks failed. The running SIFO service will not be restarted; fix the error above first."
+  exit 1
+fi
+
 $SUDO systemctl restart sifo-litellm.service
 $SUDO systemctl restart sifo-super-chat.service
 
