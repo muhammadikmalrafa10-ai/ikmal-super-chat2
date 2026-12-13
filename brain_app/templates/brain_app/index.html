@@ -1798,7 +1798,9 @@ async function retryLastAnswer(){
    }
   }catch(e){
    if(e.status!==404){
-    status('Cannot verify the saved request yet: '+e.message+'. Reconnect, then press Retry again.');
+    status(uiLanguage()==='en'
+     ?'The saved request cannot be checked yet: '+e.message+'. Reconnect and try again.'
+     :'Permintaan yang tersimpan belum dapat diperiksa: '+e.message+'. Sambungkan kembali, lalu coba lagi.');
     return;
    }
   }
