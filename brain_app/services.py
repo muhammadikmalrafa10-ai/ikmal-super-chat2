@@ -2487,7 +2487,11 @@ def _format_biography_source_body(text, subject, language="id"):
                 label, raw_url = image_match.groups()
                 image_url = _clean_biography_source_url(raw_url)
                 parsed_image = urlparse(image_url)
-                if parsed_image.scheme == "https" and parsed_image.hostname:
+                if (
+                    parsed_image.scheme == "https"
+                    and parsed_image.hostname
+                    and "wikipedia-wordmark" not in parsed_image.path.casefold()
+                ):
                     alt = re.sub(r"\s+", " ", label).strip() or str(subject or "Source image")
                     image_markdown.append(f"![{alt}]({image_url})")
                 continue
