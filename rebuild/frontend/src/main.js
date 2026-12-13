@@ -37,11 +37,11 @@ function notify(message,type="ok"){
 function setPage(page){state.page=page;render();loadPage(page);}
 function shell(){
  return `<div class="shell ${state.sidebar?"":"collapsed"}" data-theme="${state.theme}">
-  <aside class="sidebar"><div class="brand"><div class="brand-mark">S</div><div><b>SIFO</b><small>SUPER CHAT · NEXT</small></div><button class="icon-btn mobile-nav-close" id="close-nav" aria-label="Tutup menu">×</button></div>
+  <aside class="sidebar"><div class="brand"><div class="brand-mark">I</div><div><b>IKMAL SUPER CHAT</b><small>AI WORKSPACE</small></div><button class="icon-btn mobile-nav-close" id="close-nav" aria-label="Tutup menu">×</button></div>
    <div class="nav-label">WORKSPACE</div><nav>${nav.map(([id,label,ico])=>`<button class="nav-item ${state.page===id?"active":""}" data-page="${id}"><i>${ico}</i><span>${label}</span></button>`).join("")}</nav>
    <div class="side-foot"><span class="pulse"></span> ISOLATED REBUILD <small>0.1</small></div>
   </aside>
-  <main class="main"><header class="topbar"><button class="icon-btn" id="toggle-nav" aria-label="Toggle sidebar">☰</button><div class="crumb">SIFO <span>/</span> ${nav.find(x=>x[0]===state.page)?.[1]}</div><div class="top-actions"><span class="privacy"><i></i> LOCAL-FIRST</span><button class="icon-btn" id="theme-toggle" title="Ganti tema">◐</button><button class="icon-btn" id="logout" title="Keluar">↪</button></div></header>
+  <main class="main"><header class="topbar"><button class="icon-btn" id="toggle-nav" aria-label="Toggle sidebar">☰</button><div class="crumb">IKMAL SUPER CHAT <span>/</span> ${nav.find(x=>x[0]===state.page)?.[1]}</div><div class="top-actions"><span class="privacy"><i></i> LOCAL-FIRST</span><button class="icon-btn" id="theme-toggle" title="Ganti tema">◐</button><button class="icon-btn" id="logout" title="Keluar">↪</button></div></header>
    <div class="content"><div id="page-content"></div></div>
   </main><div id="toast" class="toast"></div></div>`;
 }
@@ -66,7 +66,7 @@ function renderChat(){
  const options=state.providers.flatMap(p=>(p.models||[]).map(m=>({id:p.id+"::"+modelId(m),label:p.id+" · "+(m.name||m.id)})));
  return pageHead("PRIVATE AI WORKSPACE","Neural Chat","Percakapan dengan model lokal atau provider API yang dikonfigurasi.")+
  `<section class="chat-workspace"><div class="chat-toolbar"><select id="chat-model">${options.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("")}</select><select id="chat-skill"><option value="">Tanpa Skill</option>${state.skills.map(s=>`<option value="${esc(s.name)}" ${state.selectedSkill===s.name?"selected":""}>${esc(s.name)}</option>`).join("")}</select><button class="btn ghost" id="new-chat">＋ Percakapan baru</button><select id="history-select"><option value="">Riwayat percakapan</option></select></div>
- <div class="chat-stream" id="chat-stream">${state.messages.length?state.messages.map(m=>`<article class="msg ${m.role}"><div class="msg-avatar">${m.role==="user"?"YOU":"SIFO"}</div><div class="msg-body"><small>${m.role==="user"?"ANDA":"ASSISTANT"}</small><p>${esc(m.content)}</p></div></article>`).join(""):`<div class="welcome"><div class="orb">S</div><div class="kicker">SIFO NEURAL CORE</div><h2>Berpikir lebih jauh.<br><em>Bekerja bersama.</em></h2><p>Mulai percakapan dengan AI lokal maupun online.</p></div>`}</div>
+ <div class="chat-stream" id="chat-stream">${state.messages.length?state.messages.map(m=>`<article class="msg ${m.role}"><div class="msg-avatar">${m.role==="user"?"YOU":"IKMAL"}</div><div class="msg-body"><small>${m.role==="user"?"ANDA":"ASSISTANT"}</small><p>${esc(m.content)}</p></div></article>`).join(""):`<div class="welcome"><div class="orb">I</div><div class="kicker">IKMAL SUPER CHAT · AI CORE</div><h2>Berpikir lebih jauh.<br><em>Bekerja bersama.</em></h2><p>Mulai percakapan dengan AI lokal maupun online.</p></div>`}</div>
  <form class="composer" id="chat-form"><textarea id="chat-input" rows="2" placeholder="Tulis pesan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea><button class="btn primary" type="submit" ${state.busy?"disabled":""}>${state.busy?"Memproses…":"Kirim ↑"}</button></form></section>
  <div id="chat-error"></div>`;
 }
