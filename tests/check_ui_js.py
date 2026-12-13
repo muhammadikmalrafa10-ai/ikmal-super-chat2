@@ -95,6 +95,15 @@ chat_network_recovery_contract = [
     "d.generation_retryable",
     "pending.row.dataset.networkUncertain='1'",
     "pending.row.dataset.requestId=requestId",
+    "const CHAT_RECOVERY_MAX_MS=640000",
+    "async function reconcileInterruptedChat(",
+    "while(Date.now()-started<CHAT_RECOVERY_MAX_MS)",
+    "detail.generation_status==='processing'",
+    "detail.generation_status==='retryable'",
+    "detail.last_request_id!==requestId",
+    "await reconcileInterruptedChat(requestConversationId,requestId,pending,isEnglishUi)",
+    "api('/api/chat/history/'+encodeURIComponent(targetConversationId)+'/')",
+    "await new Promise(resolve=>setTimeout(resolve,delay))",
     "await readApiJson(r)",
 ]
 missing_chat_recovery = [
