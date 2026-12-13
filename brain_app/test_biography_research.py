@@ -725,7 +725,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         research.assert_called_once_with(
             "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
-            max_pages=40,
+            max_pages=12,
         )
         chat.assert_not_called()
         self.assertTrue(result.get("source_display_only"))
