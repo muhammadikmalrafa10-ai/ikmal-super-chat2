@@ -201,16 +201,16 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
 
 class ChatResponseLatencyRegressionTests(SimpleTestCase):
     def test_plain_chat_skips_the_second_self_learning_model_call(self):
-        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \\
-             patch.object(services, "_retrieve_saved_chat_history", return_value=[]), \\
-             patch("brain_app.chat_memory.build_context", return_value=""), \\
-             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \\
-             patch.object(services.agent_skills, "plan_opencode_skill_workflow", return_value={"selected": []}), \\
-             patch("brain_app.git_orchestration.context_prompt", return_value=""), \\
-             patch.object(services, "compress_chat_messages", return_value=([], "", {"summary": "", "through_message_id": 0}, {})), \\
-             patch.object(services, "chat_llm", return_value={"content": "A quick answer.", "tool_calls": []}), \\
-             patch.object(services, "force_ollama_vulkan", return_value=False), \\
-             patch.object(services, "belajar_dari_interaksi") as learn, \\
+        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \
+             patch.object(services, "_retrieve_saved_chat_history", return_value=[]), \
+             patch("brain_app.chat_memory.build_context", return_value=""), \
+             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \
+             patch.object(services.agent_skills, "plan_opencode_skill_workflow", return_value={"selected": []}), \
+             patch("brain_app.git_orchestration.context_prompt", return_value=""), \
+             patch.object(services, "compress_chat_messages", return_value=([], "", {"summary": "", "through_message_id": 0}, {})), \
+             patch.object(services, "chat_llm", return_value={"content": "A quick answer.", "tool_calls": []}), \
+             patch.object(services, "force_ollama_vulkan", return_value=False), \
+             patch.object(services, "belajar_dari_interaksi") as learn, \
              patch.object(services, "_schedule_chat_learning") as queue:
             result = services.proses_chat_ai("Hello")
 
@@ -226,7 +226,7 @@ class ChatResponseLatencyRegressionTests(SimpleTestCase):
         executor = Mock()
         executor.submit.return_value = future
 
-        with patch.object(services, "_CHAT_LEARNING_SLOTS", slots), \\
+        with patch.object(services, "_CHAT_LEARNING_SLOTS", slots), \
              patch.object(services, "_CHAT_LEARNING_EXECUTOR", executor):
             queued = services._schedule_chat_learning(
                 "Find official release notes",
@@ -250,7 +250,7 @@ class ChatResponseLatencyRegressionTests(SimpleTestCase):
         slots.acquire.return_value = False
         executor = Mock()
 
-        with patch.object(services, "_CHAT_LEARNING_SLOTS", slots), \\
+        with patch.object(services, "_CHAT_LEARNING_SLOTS", slots), \
              patch.object(services, "_CHAT_LEARNING_EXECUTOR", executor):
             queued = services._schedule_chat_learning("Q", "A", "Tool evidence")
 
