@@ -1580,11 +1580,11 @@ function splitReadableParagraph(value){
  // Add visual paragraph boundaries to long flattened model/source output.
  // The sentence text and its order are preserved exactly.
  const sentences=text.match(/[^.!?]+[.!?]+(?:[”’"')\]]+)?|[^.!?]+$/gu)||[text];
- if(text.length<=680||sentences.length<5)return [text];
+ if(text.length<=420||sentences.length<3)return [text];
  const groups=[];let current=[];
  for(const sentence of sentences){
   current.push(sentence.trim());
-  if(current.length>=3){groups.push(current.join(' ').trim());current=[]}
+  if(current.length>=2){groups.push(current.join(' ').trim());current=[]}
  }
  if(current.length)groups.push(current.join(' ').trim());
  return groups;
