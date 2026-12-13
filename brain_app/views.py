@@ -92,6 +92,15 @@ def _set_chat_generation_metadata(db, conversation_id, request_id, status):
         stats = {}
     stats["sifo_request_id"] = request_id
     stats["sifo_generation_status"] = status
+    if status == "processing":
+        now = datetime.now(timezone.utc).isoformat()
+        stats["sifo_progress"] = {
+            "stage": "routing",
+            "detail": "",
+            "started_at": now,
+            "updated_at": now,
+            "events": [],
+        }
     db.execute(
         """INSERT INTO chat_context_state(
                conversation_id, summary, through_message_id, last_stats_json
