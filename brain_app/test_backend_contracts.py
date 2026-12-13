@@ -19,7 +19,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn("function splitReadableParagraph(value)", source)
-        self.assertIn("if(text.length<=680||sentences.length<5)return [text]", source)
+        self.assertIn("if(text.length<=420||sentences.length<3)return [text]", source)
         self.assertIn("splitReadableParagraph(para.join(' ')).forEach(chunk=>", source)
 
 class ProviderConfigurationTests(SimpleTestCase):
