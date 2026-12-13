@@ -1832,6 +1832,9 @@ function renderAiProgress(root,payload={}){
   quality_review:english?'Reviewing answer quality':'Memeriksa kualitas jawaban',
   finalizing:english?'Saving the completed answer':'Menyimpan jawaban akhir',
   complete:english?'Completed':'Selesai',
+  failed:english?'Request failed':'Permintaan gagal',
+  stopped:english?'Generation stopped':'Generasi dihentikan',
+  interrupted:english?'Connection interrupted; checking saved request':'Koneksi terputus; memeriksa permintaan tersimpan',
   processing:english?'Processing':'Memproses'
  };
  const label=root.querySelector('.ai-progress-label'),stageNode=root.querySelector('.ai-progress-stage'),detailNode=root.querySelector('.ai-progress-detail');
@@ -1902,8 +1905,15 @@ async function send(options={}){
  }finally{
   window.clearInterval(progressPollTimer);
   if(pending.progress){
-   const stopped=String(pending.content.textContent||'').toLowerCase().includes('dihentikan')||String(pending.content.textContent||'').toLowerCase().includes('stopped');
-   renderAiProgress(pending.progress,{stage:stopped?'complete':'complete',detail:isEnglishUi?(stopped?'Generation stopped.':'Answer generation finished.'):(stopped?'Generasi dihentikan.':'Pembuatan jawaban selesai.')});
+   const resultText=String(pending.content.textContent||'').toLowerCase();
+   const stopped=/dihentikan|generation stopped|stopped/.test(resultText);
+   const interrupted=/koneksi.*terputus|connection.*interrupted|memeriksa permintaan tersimpan|checking the saved request/.test(resultText);
+   const failed=!stopped&&!interrupted&&/gagal:|error:|request failed|failed/.test(resultText);
+   const finalStage=stopped?'stopped':interrupted?'interrupted':failed?'failed':'complete';
+   const finalDetail=isEnglishUi
+    ?(stopped?'Generation was stopped.':interrupted?'Checking the saved request state.':failed?'The request did not complete successfully.':'Answer generation finished.')
+    :(stopped?'Generasi dihentikan.':interrupted?'Memeriksa status permintaan yang tersimpan.':failed?'Permintaan tidak berhasil diselesaikan.':'Pembuatan jawaban selesai.');
+   renderAiProgress(pending.progress,{stage:finalStage,detail:finalDetail});
    const dot=pending.progress.querySelector('.ai-progress-dot');if(dot)dot.style.animation='none';
   }
   activeChatRequestId=null;$('send-btn').disabled=false;$('stop-btn').hidden=true;$('stop-btn').disabled=true;$('msg-input').focus();
